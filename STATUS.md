@@ -69,13 +69,13 @@ Some requested documents were merged where separate files would have repeated ea
 | Scalability | Compiles 1,800 declarations. Lists above a few thousand rows need virtualisation, which does not exist |
 | Observability | Errors go to the console. No hook for reporting them |
 | Compatibility | None promised before 1.0 |
-| Distribution | Runs from a clone. Not packaged; no licence chosen |
+| Distribution | Runs from a clone. Not packaged. Apache 2.0 with a [runtime exception](LICENSE-EXCEPTION.md) |
 | Continuity | One maintainer |
 
 ## Roadmap
 
 1. **Authoring experiment.** Go or stop.
-2. If go: choose a name and a licence, and package the compiler.
+2. If go: choose a name and package the compiler.
 3. Foreign component boundary, then component-local state. These change the language most, so they come before tooling.
 4. Language server and formatter.
 5. Firefox and Safari in tests; security review.

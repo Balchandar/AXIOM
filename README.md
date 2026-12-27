@@ -98,3 +98,13 @@ npx playwright install chromium
 npm run test:browser     # generated applications in a real browser
 npm run bench            # about a minute
 ```
+
+## Contributing
+
+Contributions of every size are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to start, and everyone taking part is asked to follow the [Code of Conduct](CODE_OF_CONDUCT.md). For questions, see [SUPPORT.md](SUPPORT.md).
+
+Please report security problems privately, as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+[Apache License 2.0](LICENSE), with a [runtime exception](LICENSE-EXCEPTION.md): you can ship applications built with AXIOM without including its licence or a notice.
