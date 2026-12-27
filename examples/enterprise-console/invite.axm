@@ -1,0 +1,73 @@
+import { Directory, Role, User, roleName } from "./directory.axm"
+import { Dashboard } from "./app.axm"
+
+record Invitation { name: Text, email: Text, role: Role }
+
+state InviteDraft {
+  name: Text = ""
+  email: Text = ""
+  role: Role = Role.Member
+  consent: Boolean = false
+  attempted: Boolean = false
+
+  derive nameError: Optional<Text> = if InviteDraft.name.trim().isEmpty then some("Enter a name.") else none
+  derive emailError: Optional<Text> = if InviteDraft.email.contains("@") then none else some("Enter an email address.")
+  derive valid: Boolean = !InviteDraft.nameError.isSome && !InviteDraft.emailError.isSome && InviteDraft.consent
+}
+
+resource CreateUser(invitation: Invitation): User {
+  post "/api/users"
+  body: invitation
+  on success(user) -> Invited(user)
+}
+
+transition EditName(value: Text) { set InviteDraft.name = value }
+transition EditEmail(value: Text) { set InviteDraft.email = value }
+transition EditRole(value: Role) { set InviteDraft.role = value }
+transition EditConsent(value: Boolean) { set InviteDraft.consent = value }
+
+transition SubmitInvite() {
+  set InviteDraft.attempted = true
+  if InviteDraft.valid && !CreateUser.isLoading {
+    request CreateUser(Invitation(name: InviteDraft.name.trim(), email: InviteDraft.email.trim(), role: InviteDraft.role))
+  }
+}
+
+transition Invited(user: User) {
+  set InviteDraft.name = ""
+  set InviteDraft.email = ""
+  set InviteDraft.consent = false
+  set InviteDraft.attempted = false
+  set Directory.users = Directory.users.append(user)
+  navigate Dashboard()
+}
+
+component InviteForm() {
+  form @invite(label: "Invite a user") {
+    style { gap: space.unit * 4, maxWidth: 420px }
+    on submit -> SubmitInvite()
+
+    field(label: "Name", value: InviteDraft.name, error: if InviteDraft.attempted then InviteDraft.nameError else none) {
+      on input(value) -> EditName(value)
+    }
+    field(label: "Email", value: InviteDraft.email, kind: "email", error: if InviteDraft.attempted then InviteDraft.emailError else none) {
+      on input(value) -> EditEmail(value)
+    }
+    select(label: "Role", value: InviteDraft.role, options: [Role.Admin, Role.Member, Role.Viewer], text: r => roleName(r)) {
+      on change(value) -> EditRole(value)
+    }
+    checkbox(label: "This person has agreed to be invited", checked: InviteDraft.consent) {
+      on change(value) -> EditConsent(value)
+    }
+    if InviteDraft.attempted && !InviteDraft.consent {
+      notice(text: "Confirm that this person has agreed.", tone: "alert") { style { color: color.danger } }
+    }
+    match CreateUser {
+      failed(error) => { notice(text: describeError(error), tone: "alert") }
+      _ => {}
+    }
+    button(label: "Send invitation", submit: true, disabled: CreateUser.isLoading) {
+      style { background: color.primary, color: color.onPrimary }
+    }
+  }
+}

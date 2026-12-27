@@ -1,0 +1,48 @@
+application Board { id: "fixture.board" version: "1.0.0" axiom: "0.1" target: browser title: "Board" locale: "en" }
+
+record Task { id: Number, title: Text, done: Boolean }
+
+state Tasks {
+  items: List<Task> = []
+  nextId: Number = 1
+  draft: Text = ""
+  hideDone: Boolean = false
+  derive visible: List<Task> = if Tasks.hideDone then Tasks.items.where(t => !t.done) else Tasks.items
+  derive open: Number = Tasks.items.where(t => !t.done).length
+}
+
+transition Draft(value: Text) { set Tasks.draft = value }
+transition Add() {
+  require !Tasks.draft.trim().isEmpty
+  set Tasks.items = Tasks.items.append(Task(id: Tasks.nextId, title: Tasks.draft.trim(), done: false))
+  set Tasks.nextId = Tasks.nextId + 1
+  set Tasks.draft = ""
+}
+transition Toggle(id: Number) { set Tasks.items = Tasks.items.map(t => if t.id == id then t with (done: !t.done) else t) }
+transition Remove(id: Number) { set Tasks.items = Tasks.items.where(t => t.id != id) }
+transition Raise(id: Number) { set Tasks.items = Tasks.items.where(t => t.id == id).concat(Tasks.items.where(t => t.id != id)) }
+transition Reverse() { set Tasks.items = Tasks.items.reverse() }
+transition Hide(value: Boolean) { set Tasks.hideDone = value }
+
+page Home at "/" {
+  title: "Board: {Tasks.open} open"
+  form(label: "New task") {
+    on submit -> Add()
+    field(label: "Title", value: Tasks.draft) { on input(v) -> Draft(v) }
+    button(label: "Add", submit: true)
+  }
+  checkbox(label: "Hide done", checked: Tasks.hideDone) { on change(v) -> Hide(v) }
+  button(label: "Reverse") { on click -> Reverse() }
+  text(value: "{Tasks.open} open")
+  if Tasks.visible.isEmpty { text(value: "Nothing to show") } else {
+    list {
+      for t in Tasks.visible key t.id {
+        item {
+          checkbox(label: t.title, checked: t.done) { on change -> Toggle(t.id) }
+          button(label: "Raise") { on click -> Raise(t.id) }
+          button(label: "Remove") { on click -> Remove(t.id) }
+        }
+      }
+    }
+  }
+}

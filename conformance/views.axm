@@ -1,0 +1,66 @@
+//! ok component contract, slot and optional parameter
+component Card(title: Text, note: Optional<Text>, press: Event) {
+  column { heading(text: title, level: 2) slot button(label: note.or("Go")) { on click -> press } }
+}
+page P at "/p" { title: "x" Card(title: "a", press: Touch()) { text(value: "body") } }
+//! ok a component may supply rows to a table
+component Row(item: Item) { tableRow { tableCell { text(value: item.name) } } }
+page P at "/p" { title: "x" table(caption: "Items") { for i in Store.items key i.id { Row(item: i) } } }
+//! AXM3000 2:45 component argument type
+component C(a: Number) { text(value: "{a}") }
+page P at "/p" { title: "x"            C(a: "1") }
+//! AXM3000 1:62 handlers are events
+page P at "/p" { title: "x" button(label: "a") { on click -> Store.count } }
+//! AXM3000 1:69 key type
+page P at "/p" { title: "x" list { for i in Store.items key         i { item {} } } }
+//! AXM3016 1:61 keys depend on the item only
+page P at "/p" { title: "x" list { for i in Store.items key Store.count { item {} } } }
+//! AXM3020 1:29 missing component argument
+page P at "/p" { title: "x" C() }
+component C(a: Number) { text(value: "{a}") }
+//! AXM3020 1:29 images need alternative text
+page P at "/p" { title: "x" image(source: "a.svg") }
+//! AXM4001 1:10 token category [standalone]
+design { colour ink = #000 }
+application A { id: "a" version: "1.0.0" axiom: "0.1" target: browser title: "x" locale: "en" }
+page P at "/" { title: "x" }
+//! AXM4002 1:22 token value [standalone]
+design { color ink = 4px }
+application A { id: "a" version: "1.0.0" axiom: "0.1" target: browser title: "x" locale: "en" }
+page P at "/" { title: "x" }
+//! AXM4003 1:53 unknown token
+page P at "/p" { title: "x" column { style { color: color.inc } } }
+//! AXM4010 1:29 style belongs to an element
+page P at "/p" { title: "x" style { gap: 1px } }
+//! AXM4011 1:29 slot belongs to a component
+page P at "/p" { title: "x" slot }
+//! AXM4012 1:36 list content
+page P at "/p" { title: "x" list { text(value: "a") } }
+//! AXM4012 2:50 rows belong in a table, through a component
+component Row() { tableRow {} }
+page P at "/p" { title: "x"                      Row() }
+//! AXM4012 2:33 no slot to fill
+component C() { text(value: "") }
+page P at "/p" { title: "x" C() { text(value: "") } }
+//! AXM4020 1:29 navigation needs a label
+page P at "/p" { title: "x" region(role: "navigation") }
+//! AXM4021 1:38 containers are not clickable
+page P at "/p" { title: "x" column { on click -> Touch() } }
+//! AXM4022 1:29 a button does something
+page P at "/p" { title: "x" button(label: "a") }
+//! AXM4023 1:55 heading level
+page P at "/p" { title: "x" heading(text: "a", level: 7) }
+//! AXM4023 1:60 no script URLs
+page P at "/p" { title: "x" externalLink(label: "a", href: "javascript:alert(1)") }
+//! AXM4024 1:35 missing asset
+page P at "/p" { title: "x" image(source: "a.svg", alt: "") }
+//! AXM4030 1:59 one unconditional style
+page P at "/p" { title: "x" column { style { gap: 1px }   style { gap: 2px } } }
+//! AXM4031 1:46 unknown style property
+page P at "/p" { title: "x" column { style { zindex: 3 } } }
+//! AXM4032 1:53 colors are tokens
+page P at "/p" { title: "x" column { style { color: #FF0000 } } }
+//! AXM4032 1:53 style words
+page P at "/p" { title: "x" column { style { align: "middle" } } }
+//! AXM5001 1:38 contrast
+page P at "/p" { title: "x" column { style { color: color.faint, background: color.paper } } }

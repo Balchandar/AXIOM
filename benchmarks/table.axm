@@ -1,0 +1,36 @@
+application Table { id: "bench.table" version: "1.0.0" axiom: "0.1" target: browser title: "Table" locale: "en" network: ["self"] }
+
+record Row { id: Number, label: Text, count: Number }
+
+state Data {
+  rows: List<Row> = []
+  selected: Number = 0
+}
+
+resource Rows: List<Row> { get "/api/rows" on success(rows) -> Loaded(rows) }
+
+transition Load() { request Rows() }
+transition Loaded(rows: List<Row>) { set Data.rows = rows }
+transition Select(id: Number) { set Data.selected = id }
+transition Bump() { set Data.rows = Data.rows.map(r => if r.id.mod(10) == 0 then r with (count: r.count + 1) else r) }
+transition Reverse() { set Data.rows = Data.rows.reverse() }
+transition Clear() { set Data.rows = [] }
+
+page Home at "/" {
+  title: "Table"
+  button(label: "load") { on click -> Load() }
+  button(label: "bump") { on click -> Bump() }
+  button(label: "reverse") { on click -> Reverse() }
+  button(label: "clear") { on click -> Clear() }
+  table(caption: "Rows") {
+    for r in Data.rows key r.id {
+      tableRow {
+        tableCell { text(value: "{r.id}") }
+        tableCell { text(value: r.label) }
+        tableCell { text(value: "{r.count}") }
+        tableCell { text(value: if Data.selected == r.id then "selected" else "") }
+        tableCell { button(label: "select") { on click -> Select(r.id) } }
+      }
+    }
+  }
+}

@@ -1,0 +1,35 @@
+application Conformance {
+  id: "conformance.case"
+  version: "1.0.0"
+  axiom: "0.1"
+  target: browser
+  title: "Case"
+  locale: "en"
+  network: ["self", "https://api.example.com"]
+}
+design {
+  color ink = #111111
+  color paper = #FFFFFF
+  color faint = #CCCCCC
+  space unit = 4px
+  font body = "serif"
+  breakpoint narrow = 600px
+}
+enum Shade { Dark, Light, Custom(level: Number) }
+record Item { id: Number, name: Text, note: Optional<Text> }
+state Store {
+  items: List<Item> = []
+  count: Number = 0
+  name: Text = ""
+  shade: Shade = Shade.Dark
+  chosen: Optional<Item> = none
+  open: Boolean = false
+}
+resource Load: List<Item> { get "/items" }
+transition Touch() { set Store.count = Store.count + 1  request Load() }
+transition SetName(name: Text) { set Store.name = name }
+page Home at "/" {
+  title: "Home"
+  button(label: "{Store.count}") { on click -> Touch() }
+  field(label: "Name", value: Store.name) { on input(v) -> SetName(v) }
+}

@@ -1,0 +1,42 @@
+import { Dashboard, Invite } from "./app.axm"
+
+design {
+  color primary = #1D4ED8
+  color onPrimary = #FFFFFF
+  color surface = #FFFFFF
+  color background = #F8FAFC
+  color ink = #0F172A
+  color muted = #475569
+  color line = #CBD5E1
+  color selected = #DBEAFE
+  color danger = #B91C1C
+
+  space unit = 4px
+  size sidebar = 220px
+  size small = 0.875rem
+  size large = 1.75rem
+  radius card = 8px
+  font body = "Inter, system-ui, sans-serif"
+  breakpoint narrow = 720px
+}
+
+component Shell(heading: Text) {
+  row @frame {
+    style { minHeight: 100vh, background: color.background, color: color.ink, font: font.body }
+    style below narrow { direction: "column" }
+
+    region @sidebar(role: "navigation", label: "Main") {
+      style { width: size.sidebar, padding: space.unit * 6, gap: space.unit * 3, background: color.ink, color: color.onPrimary }
+      style below narrow { width: 100% }
+      image(source: "logo.svg", alt: "") { style { width: 32px } }
+      link(label: "Dashboard", to: Dashboard())
+      link(label: "Invite a user", to: Invite())
+    }
+
+    region @content(role: "main") {
+      style { grow: 1, padding: space.unit * 8, gap: space.unit * 6 }
+      heading(text: heading, level: 1)
+      slot
+    }
+  }
+}

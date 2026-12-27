@@ -1,0 +1,14 @@
+// Declarations available to every AXIOM module without an import.
+
+// Why a resource request did not produce a value.
+enum RequestError {
+  Network
+  Status(code: Number)
+  Decode(path: Text)
+}
+
+function describeError(error: RequestError): Text = match error {
+  Network => "The server could not be reached."
+  Status(code) => "The server answered with status {code}."
+  Decode(path) => "The server sent data of an unexpected shape at {path}."
+}
