@@ -1,0 +1,92 @@
+(* AXIOM 0.1 grammar. ISO 14977 style: [ ] optional, { } repetition, ? ? prose.
+   "," between items is always optional, so `sep` is written where a comma may appear. *)
+
+module        = { import | declaration } ;
+import        = "import" , "{" , { name , sep } , "}" , "from" , plain-string ;
+sep           = [ "," ] ;
+
+declaration   = application | design | record | enum | function | state
+              | resource | transition | component | page ;
+
+application   = "application" , name , "{" , { property , sep } , "}" ;
+property      = name , ":" , expression ;
+
+design        = "design" , "{" , { token , sep } , "}" ;
+token         = category , name , "=" , expression ;
+category      = "color" | "space" | "size" | "radius" | "font" | "breakpoint" ;
+
+record        = "record" , name , "{" , { field , sep } , "}" ;
+field         = name , ":" , type ;
+enum          = "enum" , name , "{" , { variant , sep } , "}" ;
+variant       = name , [ parameters ] ;
+parameters    = "(" , { field , sep } , ")" ;
+
+function      = "function" , name , parameters , ":" , type , "=" , expression ;
+
+state         = "state" , name , "{" , { cell , sep } , "}" ;
+cell          = [ "derive" ] , name , ":" , type , "=" , expression ;
+
+resource      = "resource" , name , [ parameters ] , ":" , type , "{" ,
+                ( "get" | "post" ) , string , [ "body" , ":" , expression ] ,
+                { "on" , ( "success" | "failure" ) , "(" , name , ")" , "->" , expression } , "}" ;
+
+transition    = "transition" , name , parameters , block ;
+block         = "{" , { statement , sep } , "}" ;
+statement     = "require" , expression
+              | "set" , name , "." , name , "=" , expression
+              | "request" , name , arguments
+              | "navigate" , expression
+              | "if" , expression , block , [ "else" , ( block | statement ) ]
+              | "match" , expression , "{" , { pattern , "=>" , block , sep } , "}" ;
+              (* the statement after "else" must be an "if" *)
+
+component     = "component" , name , parameters , view ;
+page          = "page" , name , "at" , string , "{" , "title" , ":" , expression ,
+                { "on" , "enter" , "->" , expression } , { node , sep } , "}" ;
+
+view          = "{" , { node , sep } , "}" ;
+node          = element | style | handler | conditional | iteration | selection | "slot" ;
+element       = name , [ "@" , name ] , [ arguments ] , [ view ] ;
+style         = "style" , [ "hover" | "below" , name | "when" , expression ] ,
+                "{" , { property , sep } , "}" ;
+handler       = "on" , name , [ "(" , name , ")" ] , "->" , expression ;
+conditional   = "if" , expression , view , [ "else" , ( view | conditional ) ] ;
+iteration     = "for" , name , "in" , expression , "key" , expression , view ;
+selection     = "match" , expression , "{" , { pattern , "=>" , view , sep } , "}" ;
+
+type          = name , [ "<" , { type , sep } , ">" ] ;
+pattern       = "_" | "none" | name , [ "(" , { ( name | "_" ) , sep } , ")" ] ;
+
+(* Precedence, loosest first. All levels are left-associative; comparisons do not chain. *)
+expression    = and , { "||" , and } ;
+and           = equality , { "&&" , equality } ;
+equality      = relation , [ ( "==" | "!=" ) , relation ] ;
+relation      = sum , [ ( "<" | "<=" | ">" | ">=" ) , sum ] ;
+sum           = product , { ( "+" | "-" ) , product } ;
+product       = unary , { ( "*" | "/" ) , unary } ;
+unary         = ( "!" | "-" ) , unary | postfix ;
+postfix       = primary , { "." , name | arguments | "with" , arguments } ;
+arguments     = "(" , { argument , sep } , ")" ;
+argument      = [ name , ":" ] , expression ;
+primary       = number | dimension | color | string | "true" | "false" | "none"
+              | lambda | name | "(" , expression , ")"
+              | "[" , { expression , sep } , "]"
+              | "if" , expression , "then" , expression , "else" , expression
+              | "match" , expression , "{" , { pattern , "=>" , expression , sep } , "}" ;
+lambda        = name , "=>" , expression ;
+
+(* Lexical grammar. Whitespace and comments separate tokens and carry no meaning. *)
+name          = letter , { letter | digit | "_" } ;          (* not a reserved word *)
+reserved      = "if" | "then" | "else" | "match" | "for" | "in" | "true" | "false" | "none" | "with" ;
+number        = digits , [ "." , digits ] ;
+dimension     = number , ( "px" | "rem" | "em" | "%" | "vh" | "vw" ) ;
+color         = "#" , ( 3 * hex | 6 * hex ) ;
+string        = '"' , { character | escape | "{" , expression , "}" } , '"' ;
+plain-string  = ? a string without interpolation ? ;
+escape        = "\" , ( "n" | "t" | '"' | "\" | "{" | "}" ) ;
+character     = ? any character except newline, '"', "\", "{" ? ;
+comment       = "//" , { ? any character except newline ? } ;
+letter        = ? A-Z or a-z ? ;
+digit         = ? 0-9 ? ;
+digits        = digit , { digit } ;
+hex           = digit | ? A-F or a-f ? ;
