@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- benchmarks/table.axm written by hand with direct DOM updates: a lower bound, not a framework comparison. -->
+<html lang="en"><head><meta charset="utf-8"><title>Table</title><link rel="stylesheet" href="/app.css"></head><body>
+<button>load</button><button>bump</button><button>reverse</button><button>clear</button><table><caption>Rows</caption></table>
+<script>
+const table = document.querySelector("table"), [load, bump, reverse, clear] = document.querySelectorAll("button");
+let rows = [], selected;
+const cell = (tr, text) => { const td = document.createElement("td"), p = document.createElement("p"); p.textContent = text; td.append(p); tr.append(td); return p.firstChild ?? p.appendChild(document.createTextNode("")); };
+load.onclick = async () => {
+  const data = await (await fetch("/api/rows")).json();
+  rows = data.map((r) => {
+    const tr = document.createElement("tr"), row = { ...r, tr };
+    cell(tr, r.id); cell(tr, r.label); row.countNode = cell(tr, r.count); row.mark = cell(tr, "");
+    const td = document.createElement("td"), b = document.createElement("button");
+    b.textContent = "select"; b.onclick = () => { if (selected) selected.mark.data = ""; selected = row; row.mark.data = "selected"; };
+    td.append(b); tr.append(td); return row;
+  });
+  table.append(...rows.map((r) => r.tr));
+};
+bump.onclick = () => { for (const r of rows) if (r.id % 10 === 0) r.countNode.data = ++r.count; };
+reverse.onclick = () => { rows.reverse(); table.append(...rows.map((r) => r.tr)); };
+clear.onclick = () => { for (const r of rows) r.tr.remove(); rows = []; };
+</script></body></html>

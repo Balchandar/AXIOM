@@ -1,0 +1,53 @@
+//! AXM2001 1:27 unknown name
+page P at "/p" { title: "{missing}" }
+//! AXM2001 1:27 state must be qualified
+page P at "/p" { title: "{count}" }
+//! AXM2001 1:27 unknown state field
+page P at "/p" { title: "{Store.cuont}" }
+//! AXM2001 1:25 unknown type
+record R { id: Text, x: Txet }
+page P at "/p" { title: "" }
+//! AXM2001 1:29 unknown element
+page P at "/p" { title: "x" div() }
+//! AXM2003 1:27 a transition is not a value
+page P at "/p" { title: "{Touch}" }
+//! AXM2004 20:8 duplicate declaration
+record Item { id: Number }
+//! AXM2004 1:23 duplicate field
+record R { a: Number, a: Text }
+//! AXM2004 1:57 shadowing is an error
+function f(x: List<Number>): Boolean = x.any(y => x.any(y => y == 1))
+//! AXM2005 1:8 built-in names are reserved
+record Text { a: Number }
+//! AXM2006 6:3 unknown application property [standalone]
+application A {
+  id: "a"
+  version: "1.0.0"
+  axiom: "0.1"
+  target: browser
+  titel: "x" title: "x" locale: "en"
+}
+page P at "/" { title: "x" }
+//! AXM2007 1:13 missing application property [standalone]
+application A { id: "a" version: "1.0.0" axiom: "0.1" target: browser title: "x" }
+page P at "/" { title: "x" }
+//! AXM2008 1:49 unsupported language version [standalone]
+application A { id: "a" version: "1.0.0" axiom: "9.9" target: browser title: "x" locale: "en" }
+page P at "/" { title: "x" }
+//! AXM2009 1:11 declarations are capitalised
+component box() { text(value: "") }
+//! AXM2010 1:11 invalid route
+page P at "p" { title: "" }
+//! AXM2011 1:1 no application [standalone]
+page P at "/" { title: "x" }
+//! AXM2012 32:14 duplicate route
+page P at "/" { title: "" }
+//! AXM2013 1:13 no home page [standalone]
+application A { id: "a" version: "1.0.0" axiom: "0.1" target: browser title: "x" locale: "en" }
+page P at "/p" { title: "x" }
+//! AXM2020 1:1 import leaves the source root
+import { X } from "../x.axm"
+//! AXM2021 1:1 missing module
+import { X } from "./x.axm"
+//! AXM6001 1:10 unused declaration
+function f(): Number = 1

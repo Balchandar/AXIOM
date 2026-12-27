@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!-- The board application, written by hand against the DOM. Reference for differential.test.ts. -->
+<html lang="en"><head><meta charset="utf-8"><title>Board</title></head><body><div id="app">
+<form aria-label="New task"><label>Title <input id="draft" type="text"></label><button>Add</button></form>
+<label><input id="hide" type="checkbox"> Hide done</label>
+<button id="reverse">Reverse</button>
+<p id="open"></p><p id="empty">Nothing to show</p><ul></ul></div>
+<script>
+let items = [], nextId = 1;
+const $ = (s) => document.querySelector(s);
+const draft = $("#draft"), hide = $("#hide");
+const make = (tag, props, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+function draw() {
+  const open = items.filter((t) => !t.done).length;
+  const visible = hide.checked ? items.filter((t) => !t.done) : items;
+  document.title = `Board: ${open} open`;
+  $("#open").textContent = `${open} open`;
+  $("#empty").hidden = visible.length > 0;
+  $("ul").hidden = visible.length === 0;
+  $("ul").replaceChildren(...visible.map((t) => make("li", {},
+    make("label", {}, make("input", { type: "checkbox", checked: t.done, onchange: () => { t.done = !t.done; draw(); } }), t.title),
+    make("button", { textContent: "Raise", onclick: () => { items = [t, ...items.filter((x) => x !== t)]; draw(); } }),
+    make("button", { textContent: "Remove", onclick: () => { items = items.filter((x) => x !== t); draw(); } }))));
+}
+$("form").onsubmit = (e) => { e.preventDefault(); const title = draft.value.trim(); if (!title) return; items.push({ id: nextId++, title, done: false }); draft.value = ""; draw(); };
+hide.onchange = draw;
+$("#reverse").onclick = () => { items.reverse(); draw(); };
+draw();
+</script></body></html>

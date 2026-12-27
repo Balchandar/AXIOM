@@ -1,0 +1,70 @@
+import { Shell } from "./shell.axm"
+import { Directory, OpenDirectory, Users, UserTable, Filters, roleName } from "./directory.axm"
+import { InviteForm } from "./invite.axm"
+
+application EnterpriseConsole {
+  id: "example.enterprise-console"
+  version: "1.0.0"
+  axiom: "0.1"
+  target: browser
+  title: "Enterprise Console"
+  locale: "en"
+  network: ["self"]
+}
+
+page Dashboard at "/" {
+  title: "Dashboard - Enterprise Console"
+  on enter -> OpenDirectory()
+
+  Shell(heading: "Enterprise dashboard") {
+    match Users {
+      idle => {}
+      loading => { notice(text: "Loading users…", tone: "status") }
+      failed(error) => {
+        column @loadFailure {
+          style { gap: space.unit * 2, align: "start" }
+          notice(text: describeError(error), tone: "alert")
+          button(label: "Try again") { on click -> OpenDirectory() }
+        }
+      }
+      ready(_) => {
+        grid @metrics {
+          style { gap: space.unit * 4, columnMinWidth: 160px }
+          Metric(label: "Users", value: Directory.users.length)
+          Metric(label: "Administrators", value: Directory.administrators)
+          Metric(label: "Shown", value: Directory.visible.length)
+        }
+        Filters()
+        UserTable(users: Directory.visible)
+      }
+    }
+  }
+}
+
+page Invite at "/invite" {
+  title: "Invite a user - Enterprise Console"
+  Shell(heading: "Invite a user") { InviteForm() }
+}
+
+page UserDetail at "/users/{id}" {
+  title: "User {id} - Enterprise Console"
+
+  Shell(heading: "User {id}") {
+    match Directory.users.find(u => "{u.id}" == id) {
+      some(user) => {
+        text(value: user.name)
+        text(value: roleName(user.role))
+      }
+      none => { text(value: "This user is not loaded. Open the dashboard first.") }
+    }
+    link(label: "Back to the dashboard", to: Dashboard())
+  }
+}
+
+component Metric(label: Text, value: Number) {
+  column {
+    style { padding: space.unit * 4, background: color.surface, border: color.line, radius: radius.card }
+    text(value: label) { style { color: color.muted, fontSize: size.small } }
+    text(value: "{value}") { style { fontSize: size.large, fontWeight: "bold" } }
+  }
+}

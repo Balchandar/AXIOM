@@ -1,0 +1,15 @@
+{
+  "GET /api/users": {
+    "delay": 300,
+    "body": [
+      { "id": 1, "name": "Mira Okafor", "email": "mira@example.com", "role": "Admin" },
+      { "id": 2, "name": "Tomas Lind", "email": "tomas@example.com", "role": "Member", "manager": "Mira Okafor" },
+      { "id": 3, "name": "Ana Reyes", "email": "ana@example.com", "role": "Viewer", "manager": "Tomas Lind" }
+    ]
+  },
+  "POST /api/users": {
+    "status": 201,
+    "delay": 200,
+    "body": { "id": 4, "name": "Jun Park", "email": "jun@example.com", "role": "Member" }
+  }
+}

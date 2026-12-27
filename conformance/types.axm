@@ -1,0 +1,83 @@
+//! ok none and [] take the type their context needs
+state S { a: Optional<List<Text>> = none  b: List<Item> = []  derive c: List<Item> = if true then [] else S.b }
+//! ok matches are exhaustive with a wildcard
+function f(s: Shade): Number = match s { Custom(level) => level, _ => 0 }
+page P at "/p" { title: "{f(Store.shade)}" }
+//! AXM3000 1:23 initial value has the declared type
+state S { a: Number = "1" }
+//! AXM3000 1:31 optional is explicit
+state S { a: Optional<Text> = "x" }
+//! AXM3000 1:47 branches agree
+page P at "/p" { title: if true then "a" else 1 }
+//! AXM3000 1:33 list items agree
+state S { a: List<Text> = ["a", 1] }
+//! AXM3001 1:14 type arguments
+state S { a: List = [] }
+//! AXM3002 1:14 nested optional
+state S { a: Optional<Optional<Text>> = none }
+//! AXM3003 1:14 events cannot be stored
+state S { a: List<Event> = [] }
+//! AXM3004 1:6 empty enum
+enum E {}
+//! AXM3005 1:41 GET has no body
+resource R: Item { get "/items/1" body: 1 }
+//! AXM3006 1:33 the origin of a URL is literal
+resource R(h: Text): Item { get "{h}/items" }
+//! AXM3006 1:24 no scheme-relative URL
+resource R: Item { get "//evil.example/items" }
+//! AXM3006 1:24 no plain HTTP
+resource R: Item { get "http://api.example.com/items" }
+//! AXM3007 1:24 network capability
+resource R: Item { get "https://other.example.com/items" }
+//! AXM3010 1:42 one assignment per path
+transition T() { set Store.count = 1     set Store.count = 2 }
+//! AXM3010 1:64 one assignment per path, through a branch
+transition T() { if Store.open { set Store.count = 1 } else {} set Store.count = 2 }
+//! AXM3011 2:18 derived state is read-only
+state S { derive d: Number = 1 }
+transition T() { set S.d = 2 }
+//! AXM3012 1:27 only text and numbers interpolate
+page P at "/p" { title: "{Store.open}" }
+//! AXM3013 1:25 tokens are not values
+page P at "/p" { title: color.ink }
+//! AXM3014 1:25 lambdas are not values
+page P at "/p" { title: x => x }
+//! AXM3015 1:27 with needs a record
+page P at "/p" { title: "{Store.count with (a: 1)}" }
+//! AXM3016 1:24 functions are pure
+function f(): Number = Store.count
+//! AXM3016 1:23 initial values are constant
+state S { a: Number = Store.count }
+//! AXM3017 1:27 unknown operation
+page P at "/p" { title: "{Store.name.lowr()}" }
+//! AXM3018 1:25 only declarations are called
+page P at "/p" { title: "x"("y") }
+//! AXM3019 1:28 comparison needs one type
+page P at "/p" { title: if Store.count == "1" then "" else "" }
+//! AXM3020 1:27 missing record field
+page P at "/p" { title: "{Item(id: 1, name: "a").name}" }
+//! AXM3020 1:30 too many arguments
+page P at "/p" { title: f(1, 2) }
+function f(a: Number): Text = "{a}"
+//! AXM3030 1:36 only sums are matched
+page P at "/p" { title: "x"  match Store.count { _ => {} } }
+//! AXM3031 1:42 unknown case
+function f(s: Shade): Number = match s { Drak => 1, _ => 0 }
+//! AXM3032 1:52 unreachable case
+function f(s: Shade): Number = match s { _ => 1,   Dark => 0 }
+//! AXM3033 1:42 case arity
+function f(s: Shade): Number = match s { Custom => 1, _ => 0 }
+//! AXM3034 1:38 exhaustiveness
+function f(s: Shade): Number = match s { Dark => 1 }
+//! AXM3040 1:10 recursion
+function f(n: Number): Number = f(n)
+//! AXM3040 1:10 mutual recursion
+function f(n: Number): Number = g(n)
+function g(n: Number): Number = f(n)
+//! AXM3040 1:11 cyclic derived state
+state S { derive a: Number = S.b  derive b: Number = S.a }
+//! AXM3040 1:11 recursive component
+component C() { column { C() } }
+//! ok a self-referential record is data
+record Tree { name: Text, children: List<Tree> }
+state S { tree: Tree = Tree(name: "root", children: []) }

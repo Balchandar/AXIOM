@@ -1,0 +1,31 @@
+application Counter {
+  id: "example.counter"
+  version: "1.0.0"
+  axiom: "0.1"
+  target: browser
+  title: "Counter"
+  locale: "en"
+}
+
+state Tally {
+  count: Number = 0
+  derive parity: Text = if Tally.count.mod(2) == 0 then "even" else "odd"
+}
+
+transition Add(amount: Number) {
+  require Tally.count + amount >= 0
+  set Tally.count = Tally.count + amount
+}
+
+page Home at "/" {
+  title: "Counter: {Tally.count}"
+
+  region(role: "main") {
+    heading(text: "Counter", level: 1)
+    text(value: "{Tally.count} is {Tally.parity}")
+    row {
+      button(label: "Decrease") { on click -> Add(-1) }
+      button(label: "Increase") { on click -> Add(1) }
+    }
+  }
+}

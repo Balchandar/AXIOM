@@ -1,0 +1,119 @@
+import { UserDetail } from "./app.axm"
+
+enum Role { Admin, Member, Viewer }
+
+record User {
+  id: Number
+  name: Text
+  email: Text
+  role: Role
+  manager: Optional<Text>
+}
+
+enum RoleFilter {
+  AnyRole
+  Only(role: Role)
+}
+
+function roleName(role: Role): Text = match role {
+  Admin => "Administrator"
+  Member => "Member"
+  Viewer => "Viewer"
+}
+
+function filterName(filter: RoleFilter): Text = match filter {
+  AnyRole => "Any role"
+  Only(role) => roleName(role)
+}
+
+function accepts(filter: RoleFilter, user: User): Boolean = match filter {
+  AnyRole => true
+  Only(role) => user.role == role
+}
+
+state Directory {
+  users: List<User> = []
+  selected: Optional<Number> = none
+  search: Text = ""
+  filter: RoleFilter = RoleFilter.AnyRole
+
+  derive administrators: Number = Directory.users.where(u => u.role == Role.Admin).length
+  derive visible: List<User> = Directory.users
+    .where(u => accepts(Directory.filter, u) && u.name.lower().contains(Directory.search.trim().lower()))
+    .sortBy(u => u.name)
+}
+
+resource Users: List<User> {
+  get "/api/users"
+  on success(users) -> UsersLoaded(users)
+}
+
+// Loads once; opening again after a failure requests again.
+transition OpenDirectory() {
+  match Users {
+    ready(_) => {}
+    loading => {}
+    _ => { request Users() }
+  }
+}
+
+transition UsersLoaded(users: List<User>) {
+  set Directory.users = users
+}
+
+transition ToggleSelection(id: Number) {
+  set Directory.selected = if Directory.selected == some(id) then none else some(id)
+}
+
+transition Search(text: Text) { set Directory.search = text }
+transition FilterBy(filter: RoleFilter) { set Directory.filter = filter }
+
+component Filters() {
+  row {
+    style { gap: space.unit * 4, wrap: "wrap", align: "end" }
+    field @search(label: "Search by name", value: Directory.search, kind: "search") {
+      on input(text) -> Search(text)
+    }
+    select @role(
+      label: "Role"
+      value: Directory.filter
+      options: [RoleFilter.AnyRole, RoleFilter.Only(Role.Admin), RoleFilter.Only(Role.Member), RoleFilter.Only(Role.Viewer)]
+      text: f => filterName(f)
+    ) {
+      on change(filter) -> FilterBy(filter)
+    }
+  }
+}
+
+component UserTable(users: List<User>) {
+  if users.isEmpty {
+    text(value: "No users match.")
+  } else {
+    table(caption: "Users") {
+      style { background: color.surface }
+      tableRow {
+        tableHeading(text: "Name")
+        tableHeading(text: "Email")
+        tableHeading(text: "Role")
+        tableHeading(text: "Manager")
+        tableHeading(text: "Actions")
+      }
+      for user in users key user.id {
+        UserRow(user: user, selected: Directory.selected == some(user.id), onToggle: ToggleSelection(user.id))
+      }
+    }
+  }
+}
+
+component UserRow(user: User, selected: Boolean, onToggle: Event) {
+  tableRow @row {
+    style when selected { background: color.selected }
+    tableCell { link(label: user.name, to: UserDetail("{user.id}")) }
+    tableCell { text(value: user.email) }
+    tableCell { text(value: roleName(user.role)) }
+    tableCell { text(value: user.manager.or("None")) }
+    tableCell {
+      button @toggle(label: if selected then "Deselect" else "Select") { on click -> onToggle }
+    }
+  }
+}
