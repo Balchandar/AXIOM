@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "description": "AXIOM: an application-native language compiled to HTML, CSS and JavaScript",
+  "license": "Apache-2.0",
   "engines": {
     "node": ">=22.18"
   },
