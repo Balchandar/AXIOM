@@ -59,24 +59,13 @@ Serve `dist` from the root of a domain, and answer unknown paths with `index.htm
 - **Repeatable builds.** The same source gives the same bytes, and `axm verify` checks a build against its source.
 - **Edits by meaning.** Tools can ask what depends on a node, change one property, and have the result checked before a file is written.
 
-## Review the real change in Git
+## Changes in Git
 
-Git is the only version control system for AXIOM programs. The source is `.axm` text, and commits, branches, merges and pull requests work as usual.
+The source of an AXIOM app is `.axm` text, and Git is its version control system. Commits, branches, merges and pull requests work as usual, and `git diff` shows the program itself, not generated code.
 
-A pull request written by an AI agent can touch hundreds of files, and the reviewer has to find the lines that matter. For AXIOM programs, one extra Git command shows the program lines that changed, without code that only moved.
+![The same feature as a plain Git diff in two languages. Adding customer search to a small app takes 24 added lines and 1 removed in React, and 15 added and 1 removed in AXIOM.](docs/assets/feature-diff.png)
 
-![The same update shown twice. In TypeScript and React, git diff reports 401 files changed, 8,824 lines added and 8,601 removed. In AXIOM, git diff-axiom prints the 4 declarations that changed: 13 lines added and 1 removed.](docs/assets/semantic-diff.png)
-
-Put `axm` on your path by running `npm link` in a clone of this repository. Then add the command to your own repository, with the path of your entry file:
-
-```sh
-git config alias.diff-axiom '!f() { axm diff "$1:app.axm" "$2:app.axm"; }; f'
-git diff-axiom main feature
-```
-
-The output is source text from the two commits, not a summary or a guess at intent. The compiler recognises a declaration after it moves, so it can be left out.
-
-**Read the picture fairly.** Both apps are generated for this test, and a script made the change, not an AI agent. It is a favourable case, because 200 files were reorganised while one feature was added. In Git, that also changes 401 AXIOM files. In React, the feature alone is 25 changed lines and easy to review. You can [repeat the measurement](examples/semantic-diff/README.md).
+This is one small example written for the comparison, not a benchmark. Another React style would give other counts. Both versions are in [`examples/customer-search`](examples/customer-search/README.md).
 
 ## What you give up
 
@@ -96,7 +85,7 @@ Whether AI agents write AXIOM well has **not** been tested. That experiment come
 | `axm dev app.axm` | serve, recompiling on each page load |
 | `axm inspect app.axm [address]` | show a node and what it uses |
 | `axm impact app.axm address` | show what depends on a node |
-| `axm diff main:app.axm app.axm` | show the program lines that changed between two files or Git commits, without moved code |
+| `axm diff main:app.axm app.axm` | like `git diff` for a program, but leaves out code that only moved |
 | `axm edit app.axm request.json [--write]` | validate or apply a structured edit |
 
 Run them as `npm run axm -- <command>`.

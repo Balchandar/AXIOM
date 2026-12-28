@@ -1,9 +1,0 @@
-import { Customers } from "./customers.axm"
-
-transition Search(text: Text) { set Customers.query = text }
-
-component CustomerSearch() {
-  field @query(label: "Search", value: Customers.query, kind: "search") {
-    on input(text) -> Search(text)
-  }
-}

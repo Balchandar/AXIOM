@@ -27,7 +27,7 @@ axm diff HEAD:web/app.axm web/app.axm           # the last commit and the files 
 axm diff before/app.axm after/app.axm --json    # two directories, for a tool to read
 ```
 
-The output is program text: for each declaration whose meaning changed, its removed and added lines. A declaration that only moved to another module is left out, and so are imports. `--json` prints the `added`, `removed`, `changed` and `affected` addresses instead, as in an edit's [result](#result).
+Git is the version control system, and `git diff` is enough for most changes. This command helps when a change is mixed with code that moved between files. The output is program text: for each declaration whose meaning changed, its removed and added lines. A declaration that only moved to another module is left out, and so are imports. `--json` prints the `added`, `removed`, `changed` and `affected` addresses instead, as in an edit's [result](#result).
 
 A Git version is written as Git writes it, `revision:path`, and is read from the repository without checking it out. Both versions must compile.
 

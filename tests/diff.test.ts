@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import { affectedBy, diffGraphs, directoryInput } from "../compiler/src/index.ts";
-import { largeChange, writeRepositories } from "../tooling/docs/large-change.ts";
 import { compileOk, memoryInput } from "./helpers.ts";
+import { largeChange } from "./large-change.ts";
 
 const root = join(import.meta.dirname, "..");
-const version = (name: string) => directoryInput(join(root, "examples/semantic-diff", name, "app.axm"));
+const version = (name: string) => directoryInput(join(root, "examples/customer-search/axiom", name, "app.axm"));
 const before = version("before"), after = version("after");
 
-test("a diff lists the feature and not the code that moved between files", () => {
+test("a diff lists what a feature added and changed", () => {
   const a = compileOk(before).graph!, b = compileOk(after).graph!;
   const diff = diffGraphs(a, b);
   assert.deepEqual(diff, {
@@ -48,15 +48,33 @@ test("the diff stays the size of the feature when every other file is reorganise
 const axm = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(root, "tooling/cli/axm.ts"), "diff", ...args], { cwd, encoding: "utf8" });
 
 test("axm diff prints the diff, and fails if a version does not compile", () => {
-  const path = (name: string) => join(root, "examples/semantic-diff", name, "app.axm");
+  const path = (name: string) => join(root, "examples/customer-search/axiom", name, "app.axm");
   const same = axm(root, path("before"), path("before"), "--json");
   assert.equal(same.status, 0);
   assert.deepEqual(JSON.parse(same.stdout), { added: [], removed: [], changed: [], affected: [] });
   assert.equal(axm(root, path("before")).status, 2);
   assert.equal(axm(root, path("before"), join(root, "examples/missing/app.axm")).status, 1);
 
-  // Real program lines, by declaration, without the code that moved.
   assert.equal(axm(root, path("before"), path("after")).stdout, `4 declarations changed, +13 -1
+
+@@ state.Customers (app.axm)
+ ...
+   selected: Optional<Number> = none
++  query: Text = ""
+   derive sorted: List<Customer> = Customers.all.sortBy(c => c.name)
++  derive results: List<Customer> = Customers.sorted
++    .where(c => c.name.lower().contains(Customers.query.trim().lower()))
+ }
+
+@@ transition.Search (app.axm)
++transition Search(text: Text) { set Customers.query = text }
+
+@@ component.CustomerSearch (app.axm)
++component CustomerSearch() {
++  field @query(label: "Search", value: Customers.query, kind: "search") {
++    on input(text) -> Search(text)
++  }
++}
 
 @@ page.Home (app.axm)
  ...
@@ -68,57 +86,45 @@ test("axm diff prints the diff, and fails if a version does not compile", () => 
 +      }
      }
  ...
-
-@@ state.Customers (customers.axm)
- ...
-   selected: Optional<Number> = none
-+  query: Text = ""
-   derive sorted: List<Customer> = Customers.all.sortBy(c => c.name)
-+  derive results: List<Customer> = Customers.sorted
-+    .where(c => c.name.lower().contains(Customers.query.trim().lower()))
- }
-
-@@ transition.Search (search.axm)
-+transition Search(text: Text) { set Customers.query = text }
-
-@@ component.CustomerSearch (search.axm)
-+component CustomerSearch() {
-+  field @query(label: "Search", value: Customers.query, kind: "search") {
-+    on input(text) -> Search(text)
-+  }
-+}
 `);
   assert.equal(axm(root, path("after"), path("before")).stdout.split("\n")[0], "4 declarations changed, +1 -13");
 });
 
-test("axm diff reads versions from Git", (t) => {
+/** An empty repository and a way to commit the files in it. */
+function repository(t: TestContext) {
   const directory = mkdtempSync(join(tmpdir(), "axiom-git-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  writeRepositories(directory, 3);
-  const repository = join(directory, "axiom");
-  const files = axm(repository, "main:app.axm", "app.axm");
+  const git = (...args: string[]) => {
+    const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: directory, encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+  };
+  git("init", "-q", "-b", "main");
+  return { directory, commit: () => (git("add", "-A"), git("commit", "-q", "-m", "x")) };
+}
+
+test("axm diff reads versions from Git", (t) => {
+  const { directory, commit } = repository(t);
+  const { before, after } = largeChange(3);
+  const write = (files: Record<string, string>) => Object.entries(files).forEach(([name, text]) => writeFileSync(join(directory, name), text));
+  write(before);
+  commit();
+  write(after);
+  const files = axm(directory, "HEAD:app.axm", "app.axm");
   assert.equal(files.stdout.split("\n")[0], "4 declarations changed, +13 -1", files.stderr);
-  assert.equal(axm(repository, "main:app.axm", "feature:./app.axm").stdout, files.stdout, "a commit equals its checkout");
-  // The Git command that the README sets up.
-  const git = (...args: string[]) => spawnSync("git", args, { cwd: repository, encoding: "utf8" });
-  git("config", "alias.diff-axiom", `!f() { "${process.execPath}" "${join(root, "tooling/cli/axm.ts")}" diff "$1:app.axm" "$2:app.axm"; }; f`);
-  assert.equal(git("diff-axiom", "main", "feature").stdout, files.stdout);
-  const unknown = axm(repository, "nowhere:app.axm", "app.axm");
+  commit();
+  assert.equal(axm(directory, "HEAD~1:app.axm", "main:./app.axm").stdout, files.stdout, "a commit equals its checkout");
+  const unknown = axm(directory, "nowhere:app.axm", "app.axm");
   assert.equal(unknown.status, 2);
   assert.match(unknown.stderr, /'nowhere' is not a commit/);
   // A revision is never read as an option.
-  assert.match(axm(repository, "--", "--all:app.axm", "app.axm").stderr, /'--all' is not a commit/);
-  assert.equal(axm(repository, "main:missing.axm", "app.axm").status, 1);
+  assert.match(axm(directory, "--", "--all:app.axm", "app.axm").stderr, /'--all' is not a commit/);
+  assert.equal(axm(directory, "main:missing.axm", "app.axm").status, 1);
 });
 
 test("axm diff reads assets and nested programs from Git", (t) => {
-  const directory = mkdtempSync(join(tmpdir(), "axiom-git-"));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const { directory, commit } = repository(t);
   cpSync(join(root, "examples/enterprise-console"), join(directory, "web/console"), { recursive: true });
-  const git = (...args: string[]) => assert.equal(spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: directory }).status, 0);
-  git("init", "-q");
-  git("add", "-A");
-  git("commit", "-q", "-m", "x");
+  commit();
   const same = axm(directory, "HEAD:web/console/app.axm", "web/console/app.axm");
   assert.equal(same.stdout, "0 declarations changed, +0 -0\n", same.stderr);
   assert.equal(axm(join(directory, "web"), "HEAD:./console/app.axm", "console/app.axm").stdout, same.stdout);
