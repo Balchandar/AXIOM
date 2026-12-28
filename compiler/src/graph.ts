@@ -191,17 +191,19 @@ export function diffGraphs(before: SemanticGraph, after: SemanticGraph): GraphDi
   };
 }
 
-/** One line on what a node is, or on how it differs from `old`. */
-export function describeNode(node: GraphNode, old?: GraphNode): string {
-  const facts = (n: GraphNode): Map<string, string> => new Map([
-    ...(n.type === undefined ? [] : [["type", n.type] as const]), ...Object.entries(n.props),
-    ...(old === undefined ? [] : [["kind", n.kind], ["parent", n.parent ?? "none"], ["position", String(n.order ?? 0)]] as const),
-  ]);
-  const now = facts(node);
-  if (old === undefined) return [...now].filter(([, v]) => v !== "").map(([k, v]) => `${k}: ${v}`).join(", ");
-  const then = facts(old);
-  return [...new Set([...then.keys(), ...now.keys()])].filter((k) => then.get(k) !== now.get(k))
-    .map((k) => `${k}: ${then.get(k) ?? "none"} \u2192 ${now.get(k) ?? "none"}`).join(", ");
+/** The type and properties of a node, as shown to a reader. */
+export function nodeFacts(node: GraphNode): Map<string, string> {
+  return new Map([...(node.type === undefined ? [] : [["type", node.type] as const]), ...Object.entries(node.props)].filter(([, value]) => value !== ""));
+}
+
+/** What differs between two versions of a node. A value is missing on the side that lacks the property. */
+export function nodeChanges(old: GraphNode, now: GraphNode): { name: string; from?: string; to?: string }[] {
+  const facts = (n: GraphNode) => new Map([...nodeFacts(n), ["kind of node", n.kind], ["parent", n.parent ?? "none"], ["position", String(n.order ?? 0)]]);
+  const before = facts(old), after = facts(now);
+  return [...new Set([...before.keys(), ...after.keys()])].filter((name) => before.get(name) !== after.get(name)).map((name) => {
+    const from = before.get(name), to = after.get(name);
+    return { name, ...(from !== undefined && { from }), ...(to !== undefined && { to }) };
+  });
 }
 
 /** Unchanged nodes that depend on something the diff added, removed or changed, in address order. */

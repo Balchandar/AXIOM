@@ -69,7 +69,7 @@ A pull request written by an AI agent can touch hundreds of files. Git shows eve
 axm diff main:app.axm feature:app.axm
 ```
 
-Git remains the only version control system: it stores, compares and merges the source files as usual.
+The plus and minus signs are about the content of the application, not lines of code. The source is still `.axm` files, and Git remains the only version control system: it stores and merges them as usual.
 
 **Read the picture fairly.** Both apps are generated for this test, and a script made the change, not an AI agent. It is a favourable case, because 200 files were reorganised while one feature was added. In React, the feature alone is 25 changed lines and easy to review. `axm diff` says what changed, not why, and not whether it is right. You can [repeat the measurement](examples/semantic-diff/README.md).
 

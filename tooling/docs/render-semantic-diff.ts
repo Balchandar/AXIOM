@@ -64,11 +64,11 @@ const code = hunk.slice(from, from + LINES_SHOWN).map((l) => `<p class="${l[0] =
 
 const row = ([address, meaning]: [string, string]) => {
   const added = diff.added.includes(address);
-  return `<li><em class="${added ? "plus" : "tilde"}">${added ? "+" : "~"}</em><code>${address}</code><span>${meaning}</span></li>`;
+  return `<li class="${added ? "add" : ""}"><em class="${added ? "plus" : "tilde"}">${added ? "+" : "~"}</em><code>${address}</code><span>${meaning}</span></li>`;
 };
 const steps: [string, string, string?][] = [
   ["AI agent or developer", "writes the change"],
-  ["Git", "stores, compares and merges it"],
+  ["Git", "stores and merges the source files"],
   ["axm diff", "reads both commits as meaning", "axm"],
   ["Reviewer", "sees the change, then checks the code"],
 ];
@@ -84,7 +84,7 @@ h1 { font-size: 60px; font-weight: 650; letter-spacing: -1.6px; line-height: 1.1
 .panel.axm { border-color: #3f8fe0; }
 .kind { font-size: 25px; color: #a9b4c0; display: flex; justify-content: space-between; } .kind code { color: #8d99a6; font-size: 24px; }
 h2 { margin-top: 4px; font-size: 42px; font-weight: 650; letter-spacing: -.8px; white-space: nowrap; } h2 b { font-size: 34px; margin-left: 10px; letter-spacing: 0; }
-.axm h2 { display: flex; justify-content: space-between; align-items: baseline; color: #6fb4ff; } h2 small { font-size: 25px; font-weight: 500; letter-spacing: 0; color: #a9b4c0; } h2 small b { font-size: 25px; font-weight: 600; margin-left: 6px; }
+.axm h2 { color: #6fb4ff; }
 .plus { color: #58c596; } .minus { color: #ec7a83; } .tilde { color: #e3b562; }
 code, .files, .code { font-family: "JetBrains Mono", monospace; font-variant-ligatures: none; }
 .diff { display: grid; grid-template-columns: 306px 1fr; margin-top: 16px; height: 424px; border: 1px solid #2c343d; border-radius: 8px; overflow: hidden; }
@@ -94,11 +94,12 @@ code, .files, .code { font-family: "JetBrains Mono", monospace; font-variant-lig
 .code { font-size: 18px; white-space: pre; overflow: hidden; } .code p { height: 26.5px; line-height: 26.5px; padding: 0 12px; color: #8d99a6; }
 .code .add { background: #1b3a2d; color: #a8dfc4; } .code .del { background: #45242a; color: #f0b0b5; }
 .note { white-space: nowrap; position: absolute; left: 30px; right: 30px; bottom: 24px; font-size: 28px; font-weight: 550; }
-ul { list-style: none; margin-top: 16px; }
-li { display: flex; align-items: center; height: 50px; white-space: nowrap; }
+ul { list-style: none; margin-top: 16px; border: 1px solid #2c343d; border-radius: 8px; overflow: hidden; }
+li { display: flex; align-items: center; height: 47px; padding: 0 14px; white-space: nowrap; }
+li.add { background: #1b3a2d; } li.del { background: #45242a; }
 li em { width: 32px; font: 700 28px "JetBrains Mono", monospace; }
-li code { width: 470px; font-size: 25px; } li span { color: #b9c4cf; font-size: 25px; }
-.detail { margin: 4px 0 0 32px; font: 23px "JetBrains Mono", monospace; color: #8d99a6; } .detail b { font-weight: 500; }
+li code { width: 456px; font-size: 24px; } li span { color: #c3cdd7; font-size: 24px; }
+li.value code { width: auto; padding-left: 32px; } li.add.value code { color: #a8dfc4; } li.del.value code { color: #f0b0b5; }
 .flow { display: flex; margin-top: 28px; }
 .step { position: relative; flex: 1; margin-right: 56px; } .step:last-child { margin-right: 0; }
 .step div { height: 60px; display: grid; place-items: center; background: #1b2027; border: 2px solid #3a444f; border-radius: 10px; font-size: 27px; font-weight: 600; }
@@ -117,14 +118,14 @@ footer { position: absolute; left: 60px; bottom: 24px; font-size: 21px; color: #
     <div class="code">${code}</div></div>
     <p class="note">Where is the search? Is customer selection still intact?</p></div>
   <div class="panel axm"><p class="kind">AXIOM <code>axm diff ${versions.join(" ")}</code></p>
-    <h2>${parts.length} parts changed <small>in Git: ${axiom.files.length} files ${tally(axiom)}</small></h2>
-    <ul>${Object.entries(MEANING).map(row).join("")}</ul>
-    <p class="detail">customers: <b class="minus">Customers.sorted</b> → <b class="plus">Customers.results</b></p>
+    <h2>${parts.length} parts changed <b class="plus">+${diff.added.length} added</b> <b class="tilde">~${diff.changed.length} changed</b></h2>
+    <ul>${Object.entries(MEANING).map(row).join("")}
+      <li class="del value"><em class="minus">−</em><code>customers: Customers.sorted</code></li><li class="add value"><em class="plus">+</em><code>customers: Customers.results</code></li></ul>
     <p class="note">Search was added. Customer selection was not edited.</p></div>
 </section>
 <section class="flow">${steps.map(([name, note, tag]) => `<div class="step ${tag ?? ""}"><div>${name}</div><p>${note}</p></div>`).join("")}</section>
 <footer>Measured on generated ${FEATURES}-feature test apps. axm diff works only on apps written in AXIOM. It guides code review; it does not replace it.</footer>`;
-if (!axm("diff", ...versions).includes("customers: Customers.sorted → Customers.results")) throw new Error("the detail line no longer matches the diff");
+if (!axm("diff", ...versions).includes("-     customers: Customers.sorted\n+     customers: Customers.results\n")) throw new Error("the detail line no longer matches the diff");
 
 const output = process.argv[2] ?? fileURLToPath(new URL("../../docs/assets/semantic-diff.png", import.meta.url));
 const browser = await chromium.launch();

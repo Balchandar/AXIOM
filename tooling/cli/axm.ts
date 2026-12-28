@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import {
-  COMPILER_VERSION, type Compilation, type EditRequest, type GraphNode, Session, affectedBy, applyEdit, dependents, describeNode, diffGraphs, directoryInput, formatDiagnostic, sha256, writeOutput,
+  COMPILER_VERSION, type Compilation, type EditRequest, type GraphNode, Session, affectedBy, applyEdit, dependents, diffGraphs, directoryInput, formatDiagnostic, nodeChanges, nodeFacts, sha256, writeOutput,
 } from "../../compiler/src/index.ts";
 import { listFiles } from "../../compiler/src/files.ts";
 import { versionInput } from "./git.ts";
@@ -127,12 +127,19 @@ function main(argv: string[]): number {
         return 0;
       }
       const [old, now] = [before, after].map((c) => new Map(c.graph!.nodes.map((n) => [n.address, n]))) as [Map<string, GraphNode>, Map<string, GraphNode>];
-      const line = (sign: string, address: string, text: string) => process.stdout.write(`${sign} ${address}${text === "" ? "" : `\n    ${text}`}\n`);
-      process.stdout.write(`${diff.added.length} added, ${diff.removed.length} removed, ${diff.changed.length} changed, ${affected.length} affected\n`);
-      for (const a of diff.added) line("+", a, describeNode(now.get(a)!));
-      for (const a of diff.removed) line("-", a, describeNode(old.get(a)!));
-      for (const a of diff.changed) line("~", a, describeNode(now.get(a)!, old.get(a)!));
-      for (const a of affected) line("?", a, "");
+      const out = [`${diff.added.length} added, ${diff.removed.length} removed, ${diff.changed.length} changed, ${affected.length} affected`];
+      const whole = (sign: string, node: GraphNode) => out.push(`${sign} ${node.address}`, ...[...nodeFacts(node)].map(([name, value]) => `${sign}     ${name}: ${value}`));
+      for (const a of diff.added) whole("+", now.get(a)!);
+      for (const a of diff.removed) whole("-", old.get(a)!);
+      for (const a of diff.changed) {
+        out.push(`~ ${a}`);
+        for (const { name, from, to } of nodeChanges(old.get(a)!, now.get(a)!)) {
+          if (from !== undefined) out.push(`-     ${name}: ${from}`);
+          if (to !== undefined) out.push(`+     ${name}: ${to}`);
+        }
+      }
+      for (const a of affected) out.push(`? ${a}`);
+      process.stdout.write(`${out.join("\n")}\n`);
       return 0;
     }
     case "edit": {

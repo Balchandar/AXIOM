@@ -27,7 +27,7 @@ axm diff HEAD:web/app.axm web/app.axm           # the last commit and the files 
 axm diff before/app.axm after/app.axm --json    # two directories, for a tool to read
 ```
 
-Added parts are marked `+`, removed `-`, changed `~`, and unchanged parts that depend on them `?`. A changed part shows each property's old and new value. `--json` prints `added`, `removed`, `changed` and `affected` addresses, as in an edit's [result](#result).
+Added parts are marked `+`, removed `-`, changed `~`, and unchanged parts that depend on them `?`. Below a changed part, `-` and `+` show the old and new value of each property that differs. `--json` prints `added`, `removed`, `changed` and `affected` addresses, as in an edit's [result](#result).
 
 A Git version is written as Git writes it, `revision:path`, and is read from the repository without checking it out. Both versions must compile.
 

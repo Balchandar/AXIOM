@@ -57,8 +57,9 @@ test("axm diff prints the diff, and fails if a version does not compile", () => 
 
   const forward = axm(root, path("before"), path("after")).stdout.split("\n");
   assert.equal(forward[0], "6 added, 0 removed, 1 changed, 1 affected");
-  assert.ok(forward.includes("    params: text: Text, body: set Customers.query = text"));
-  assert.ok(forward.includes("    customers: Customers.sorted \u2192 Customers.results, position: 0 \u2192 1"));
+  assert.ok(forward.includes("+     body: set Customers.query = text"));
+  const table = forward.indexOf("~ page.Home@table");
+  assert.deepEqual(forward.slice(table + 1, table + 5), ["-     customers: Customers.sorted", "+     customers: Customers.results", "-     position: 0", "+     position: 1"]);
   assert.equal(axm(root, path("after"), path("before")).stdout.split("\n")[0], "0 added, 6 removed, 1 changed, 1 affected");
 });
 
