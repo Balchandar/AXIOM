@@ -1,0 +1,176 @@
+<!doctype html>
+<!--
+  Source of axiom-explainer.gif. Open it in a browser to preview; add #t=6.5 to hold one moment.
+  Every frame is a function of time alone, and frame 10 s equals frame 0 s.
+  To export: node tooling/docs/render-explainer.ts
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>AXIOM explainer</title>
+<style>
+  body { margin: 0; background: #faf9f6; }
+  svg { display: block; width: 1200px; height: 675px; font-family: Inter, "Helvetica Neue", Arial, sans-serif; }
+</style>
+<svg id="stage" viewBox="0 0 1200 675" xmlns="http://www.w3.org/2000/svg"></svg>
+<script>
+const DURATION = 10;
+const PAPER = "#faf9f6", INK = "#26323d", LINE = "#cfd4d8", WHITE = "#ffffff";
+const HOVER = 326;                      // height from which a part drops into its socket
+const FLOOR = 432;                      // top of the foundation; parts stand on it
+const WIDTH = 160, HEIGHT = 132;        // a loose part
+const WINDOW = { left: 220, right: 980, top: 84, header: 148 };
+
+// `at` is the socket. `loose` is x, y, tilt. `span` is the part's share of the finished application.
+const PARTS = [
+  { name: "Interface",   color: "#3b5b92", at: 315, loose: [205, 215, -12], span: [220, 390], start: 2.75, phase: 0.0 },
+  { name: "Data",        color: "#25857b", at: 505, loose: [760, 142, 9],   span: [390, 620], start: 3.65, phase: 1.7 },
+  { name: "Behavior",    color: "#a66a12", at: 695, loose: [500, 322, 13],  span: [620, 770], start: 3.1,  phase: 3.1 },
+  { name: "Interaction", color: "#bf4f39", at: 885, loose: [1000, 305, -9],  span: [770, 980], start: 4.1,  phase: 4.6 },
+];
+const CAPTIONS = [
+  ["An app starts as disconnected parts.", 9.45, 2.2],
+  ["AXIOM defines clear rules for how they fit.", 2.55, 5.3],
+  ["Together, they form one coherent app.", 5.6, 9.1],
+];
+
+const clamp = (v) => Math.min(1, Math.max(0, v));
+const mix = (a, b, p) => a + (b - a) * p;
+const ease = (p) => (p = clamp(p), p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2);
+const ramp = (t, from, to) => ease((t - from) / (to - from));
+/** 0, up to 1 between a and b, back to 0 between c and d. */
+const hold = (t, a, b, c, d) => ramp(t, a, b) * (1 - ramp(t, c, d));
+const bump = (t, from, to) => Math.sin(Math.PI * clamp((t - from) / (to - from)));
+const blend = (a, b, p) => "#" + [1, 3, 5].map((i) =>
+  Math.round(mix(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), p)).toString(16).padStart(2, "0")).join("");
+
+const n = (v) => +v.toFixed(2);
+const rect = (x, y, w, h, r, fill, more = "") => `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" rx="${n(r)}" fill="${fill}" ${more}/>`;
+const circle = (x, y, r, fill, more = "") => `<circle cx="${n(x)}" cy="${n(y)}" r="${n(Math.max(0, r))}" fill="${fill}" ${more}/>`;
+const group = (body, opacity, transform = "") => opacity <= 0.004 ? "" : `<g opacity="${n(opacity)}" transform="${transform}">${body}</g>`;
+
+/** The key under each part, and the matching socket in the foundation. (x, y) is its top centre. */
+function key(kind, x, y) {
+  return [
+    `M${x - 25} ${y}h50v28h-50z`,
+    `M${x - 29} ${y}h58a29 29 0 0 1 -58 0z`,
+    `M${x - 32} ${y}h64l-32 32z`,
+    `M${x - 33} ${y}h22v28h-22zM${x + 11} ${y}h22v28h-22z`,
+  ][kind];
+}
+
+function foundation(t) {
+  const p = hold(t, 2.25, 2.95, 9.25, 9.9);
+  const sockets = PARTS.map((part, i) => {
+    const drawn = ramp(t, 2.6 + i * 0.1, 3.0 + i * 0.1);
+    return `<path d="${key(i, part.at, FLOOR)}" fill="${blend(INK, PAPER, drawn)}" stroke="${part.color}" stroke-width="${n(5 * drawn)}"/>`;
+  }).join("");
+  const word = `<text x="604" y="${FLOOR + 69}" text-anchor="middle" font-size="25" font-weight="600" letter-spacing="8" fill="${WHITE}">AXIOM</text>`;
+  // The mask hides the socket strokes above the floor.
+  return group(rect(200, FLOOR, 800, 86, 10, INK) + `<g clip-path="url(#below)">${sockets}</g>` + word, p, `translate(0 ${n(mix(34, 0, p))})`);
+}
+
+function glyph(kind, t, x, y, m, color) {
+  const ink = blend(WHITE, color, m);
+  if (kind === 0) { // a small page; the finished version is drawn by `chrome`
+    return group(rect(x - 34, y - 25, 68, 50, 6, "none", `stroke="${WHITE}" stroke-width="5"`)
+      + rect(x - 34, y - 13, 68, 5, 0, WHITE) + rect(x - 20, y + 4, 40, 5, 2.5, WHITE), 1 - clamp(m * 2.5));
+  }
+  if (kind === 1) { // bars, which become a chart
+    const grow = ramp(t, 7.45, 7.95);
+    return [[22, 74, 96], [38, 118, 150], [30, 92, 176], [48, 136, 196]].map(([small, large, larger], i) => {
+      const w = mix(11, 30, m), h = mix(small, mix(large, larger, grow), m);
+      return rect(x + (i - 1.5) * mix(18, 46, m) - w / 2, mix(y + 25, HEIGHT / 2 - 34, m) - h, w, h, mix(2.5, 4, m), ink);
+    }).join("");
+  }
+  if (kind === 2) { // a turning arrow: something happens as a result
+    const turn = 360 * ramp(t, 6.85, 7.55), scale = mix(1, 1.3, m);
+    return `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(turn)}) scale(${n(scale)})">
+      <path d="M 17.7 -14.9 A 23 23 0 1 0 23 3" fill="none" stroke="${ink}" stroke-width="5.5" stroke-linecap="round"/>
+      <path d="M 27 -24 L 25 -5 L 9 -14 Z" fill="${ink}"/></g>`;
+  }
+  const press = 1 - 0.1 * (bump(t, 6.4, 6.75) + bump(t, 0.75, 1.1)); // a button
+  const w = mix(76, 134, m) * press, h = mix(36, 56, m) * press;
+  return rect(x - w / 2, y - h / 2, w, h, h / 2, ink)
+    + rect(x - w * 0.24, y - 2.5, w * 0.48, 5, 2.5, blend(color, WHITE, m));
+}
+
+function part(i, t, m) {
+  const { name, color, at, loose, span, start, phase } = PARTS[i];
+  // Travel to a point above the socket, then straight down into it.
+  // Parts descend after moving across, and rise before moving back, so they do not cross.
+  const travel = hold(t, start, start + 0.65, 9.35, 9.97), rise = hold(t, start + 0.35, start + 0.8, 9.2, 9.62);
+  const drop = hold(t, start + 0.75, start + 1.05, 9.05, 9.3), free = 1 - travel, turn = (2 * Math.PI * t) / DURATION;
+  const x = mix(loose[0], at, travel) + 9 * free * Math.sin(turn + phase);
+  const y = mix(loose[1], HOVER, rise) + (FLOOR - HEIGHT / 2 - HOVER) * drop + 8 * free * Math.cos(turn * 2 + phase);
+  const tilt = (loose[2] + 3 * Math.sin(turn + phase * 2)) * free;
+
+  const left = mix(-WIDTH / 2, span[0] - at, m), right = mix(WIDTH / 2, span[1] - at, m);
+  const bottom = HEIGHT / 2, top = mix(-HEIGHT / 2, bottom - (FLOOR - WINDOW.header), m);
+  const fill = i === 0 ? color : blend(color, WHITE, m);
+  const body = `<path d="${key(i, 0, bottom - 1)}" fill="${color}"/>` + rect(left, top, right - left, bottom - top, mix(12, 0, m), fill)
+    + glyph(i, t, (left + right) / 2, mix(-20, (top + bottom) / 2, m), m, color)
+    + group(`<text y="43" text-anchor="middle" font-size="25" font-weight="600" fill="${WHITE}">${name}</text>`, 1 - clamp(m * 2.5));
+  return `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(tilt)})">${body}</g>`;
+}
+
+/** The top bar. It sits behind the parts, grows out of the interface part, then extends over the others. */
+function bar(m) {
+  const { left, right, top, header } = WINDOW, half = WIDTH / 2, at = PARTS[0].at;
+  const from = mix(at - half, left, m), to = mix(mix(at + half, PARTS[0].span[1], m), right, clamp(m * 2 - 1));
+  const base = mix(FLOOR - HEIGHT, header, m), height = mix(0, header - top, m) + 13;
+  return m === 0 ? "" : `<path d="M${n(from)} ${n(base + 13)}v${n(12 - height)}a12 12 0 0 1 12 -12H${n(to - 12)}a12 12 0 0 1 12 12V${n(base + 13 * (1 - m) + 1)}H${n(from + 40)}V${n(base + 13)}z" fill="${PARTS[0].color}"/>`;
+}
+
+/** What appears when the parts have joined: page details and outline. */
+function chrome(t, m) {
+  const { left, right, top, header } = WINDOW, blue = PARTS[0].color;
+  const shown = clamp(m * 6 - 5), lit = ramp(t, 8.0, 8.35);
+  const nav = [0, 1, 2, 3].map((i) => rect(left + 30, header + 34 + i * 38, [104, 78, 94, 66][i], 9, 4.5, i === 0 ? WHITE : "#8fa3c6")).join("");
+  const title = rect(left + 30, top + 25, 150, 14, 7, WHITE);
+  // The page reports the new result.
+  const status = rect(right - 30 - mix(60, 170, lit), top + 20, mix(60, 170, lit), 24, 12, blend("#8fa3c6", WHITE, lit))
+    + group(`<path d="M${right - 125} ${top + 32}l7 6l13 -12" fill="none" stroke="${PARTS[1].color}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`, clamp(lit * 2 - 1));
+  return group(nav + title + status
+    + `<path d="M${left} ${FLOOR}V${top + 12}a12 12 0 0 1 12 -12H${right - 12}a12 12 0 0 1 12 12V${FLOOR}" fill="none" stroke="${blue}" stroke-width="3"/>`, shown);
+}
+
+/** One press, travelling button -> behavior -> data -> interface. */
+function signal(t, m) {
+  const y = (FLOOR + WINDOW.header) / 2, [, data, behavior, button] = PARTS;
+  const track = (a, b) => `<path d="M${a} ${y}H${b}" stroke="${LINE}" stroke-width="4" stroke-linecap="round"/>`;
+  const dot = (from, to, a, b, color) => t > a && t < b ? circle(mix(from, to, ramp(t, a, b)), y, 9, color) : "";
+  return group(track(742, 794) + track(614, 648), clamp(m * 2 - 1))
+    + dot(796, 742, 6.6, 6.95, button.color) + dot(648, 612, 7.2, 7.5, behavior.color)
+    + group(rect(808 - 14 * ramp(t, 6.45, 6.95), y - 28 - 14 * ramp(t, 6.45, 6.95), 134 + 28 * ramp(t, 6.45, 6.95), 56 + 28 * ramp(t, 6.45, 6.95), 42, "none", `stroke="${button.color}" stroke-width="4"`), bump(t, 6.45, 7.0));
+}
+
+/** The same press before there are rules: it goes nowhere. */
+function lostSignal(t) {
+  const p = clamp((t - 0.95) / 0.95), dots = [0, 1, 2].map((i) => {
+    const q = clamp(p * 1.5 - i * 0.12);
+    return circle(896 - 100 * ease(q), 285 - 26 * ease(q), 8 - i * 1.5, PARTS[3].color, `opacity="${n(Math.sin(Math.PI * q))}"`);
+  });
+  return dots.join("");
+}
+
+function caption(t, [text, from, to]) {
+  const u = from > to && t < from - 1 ? t + DURATION : t, end = from > to ? to + DURATION : to;
+  return group(`<text x="600" y="603" text-anchor="middle" font-size="40" font-weight="500" letter-spacing="-0.6" fill="${INK}">${text}</text>`,
+    clamp((u - from) / 0.35) * (1 - clamp((u - end) / 0.3)));
+}
+
+function render(time) {
+  const t = ((time % DURATION) + DURATION) % DURATION, m = hold(t, 5.35, 6.2, 8.75, 9.3);
+  document.getElementById("stage").innerHTML =
+    `<defs><clipPath id="below"><rect x="0" y="${FLOOR}" width="1200" height="60"/></clipPath></defs>`
+    + rect(0, 0, 1200, 675, 0, PAPER)
+    + foundation(t) + lostSignal(t) + bar(m) + [1, 2, 3, 0].map((i) => part(i, t, m)).join("") + chrome(t, m) + signal(t, m)
+    + CAPTIONS.map((c) => caption(t, c)).join("");
+}
+
+window.render = render;
+const held = /#t=([\d.]+)/.exec(location.hash);
+if (held) render(+held[1]);
+else requestAnimationFrame(function frame(now) { if (window.paused) return; render(now / 1000); requestAnimationFrame(frame); });
+</script>
+</html>

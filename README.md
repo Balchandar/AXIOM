@@ -1,5 +1,7 @@
 # AXIOM
 
+![Four separate parts of an app, labelled Interface, Data, Behavior and Interaction, drift apart. A foundation named AXIOM appears with a differently shaped socket for each part. Each part fits only its own socket, and together they become one working app.](docs/assets/axiom-explainer.gif)
+
 AXIOM is a small language for web front ends. You describe pages, state, transitions, data and design in `.axm` files, and the compiler turns them into plain HTML, CSS and JavaScript. There is no framework underneath and no JavaScript in the source.
 
 It is a research project testing one question: is generated front-end code easier to trust when the language itself limits what an application can do?
