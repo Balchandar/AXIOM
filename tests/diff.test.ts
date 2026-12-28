@@ -4,24 +4,31 @@ import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { Session, affectedBy, diffGraphs, directoryInput } from "../compiler/src/index.ts";
-import { addAxiomMistakes, largeChange } from "../tooling/docs/large-change.ts";
+import { affectedBy, diffGraphs, directoryInput } from "../compiler/src/index.ts";
+import { largeChange } from "../tooling/docs/large-change.ts";
 import { compileOk, memoryInput } from "./helpers.ts";
 
 const root = join(import.meta.dirname, "..");
 const version = (name: string) => directoryInput(join(root, "examples/customer-search/axiom", name, "app.axm"));
 const before = version("before"), after = version("after");
 
-test("a diff lists what a feature added and changed", () => {
+/** What removing the city from the customer list touches. */
+const cityRemoved = ["component.CustomerRow@row/tableCell[2]/text[0]", "component.CustomerRow@row/tableCell[3]", "component.CustomerTable/table[0]/tableRow[0]/tableHeading[3]", "record.Customer.city"];
+/** Cells without a name are addressed by position, so the ones around a removed cell count as changed. */
+const renumbered = ["component.CustomerRow@toggle", "component.CustomerTable/table[0]/tableRow[0]/tableHeading[2]"];
+
+test("a diff lists what a feature added, changed and removed", () => {
   const a = compileOk(before).graph!, b = compileOk(after).graph!;
   const diff = diffGraphs(a, b);
   assert.deepEqual(diff, {
     added: ["component.CustomerSearch", "component.CustomerSearch@query", "page.Home@search", "state.Customers.query", "state.Customers.results", "transition.Search"],
-    removed: [],
-    changed: ["page.Home@table"],
+    removed: cityRemoved,
+    changed: [...renumbered, "page.Home@table"],
   });
   // Customer selection is neither changed nor downstream of the change.
-  assert.deepEqual(affectedBy(a, b, diff), ["page.Home"]);
+  const affected = affectedBy(a, b, diff);
+  assert.ok(affected.includes("page.Home") && affected.includes("record.Customer"));
+  assert.ok(![...affected, ...diff.changed].some((x) => x.startsWith("transition.ToggleSelection") || x === "state.Customers.selected"), affected.join());
 });
 
 test("splitting a file into modules is not a change", () => {
@@ -40,21 +47,12 @@ test("the diff stays the size of the feature when every other file is reorganise
   const a = compileOk(memoryInput(before)).graph!, b = compileOk(memoryInput(after)).graph!;
   assert.deepEqual(diffGraphs(a, b), {
     added: ["component.CustomerSearch", "component.CustomerSearch@query", "page.CustomerPage@search", "state.Customers.query", "state.Customers.results", "transition.Search"],
-    removed: [],
-    changed: ["page.CustomerPage@table"],
+    removed: cityRemoved,
+    changed: [...renumbered, "page.CustomerPage@table"],
   });
 });
 
 const axm = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(root, "tooling/cli/axm.ts"), "diff", ...args], { cwd, encoding: "utf8" });
-
-test("four mistakes hidden in a large change are all reported in one run", () => {
-  const { after } = largeChange(200);
-  addAxiomMistakes(after);
-  const c = new Session().compile(memoryInput(after));
-  assert.equal(c.ok, false);
-  assert.equal(c.files.size, 0, "nothing is generated");
-  assert.deepEqual(c.diagnostics.map((d) => `${d.file} ${d.code}`), ["feature132.axm AXM3020", "feature87.axm AXM3034", "ledger176.axm AXM3040", "ledger41.axm AXM3007"]);
-});
 
 test("axm diff prints the diff, and fails if a version does not compile", () => {
   const path = (name: string) => join(root, "examples/customer-search/axiom", name, "app.axm");
@@ -64,7 +62,13 @@ test("axm diff prints the diff, and fails if a version does not compile", () => 
   assert.equal(axm(root, path("before")).status, 2);
   assert.equal(axm(root, path("before"), join(root, "examples/missing/app.axm")).status, 1);
 
-  assert.equal(axm(root, path("before"), path("after")).stdout, `4 declarations changed, +13 -1
+  assert.equal(axm(root, path("before"), path("after")).stdout, `7 declarations changed, +13 -4
+
+@@ record.Customer (app.axm)
+ ...
+   email: Text
+-  city: Text
+ }
 
 @@ state.Customers (app.axm)
  ...
@@ -85,6 +89,20 @@ test("axm diff prints the diff, and fails if a version does not compile", () => 
 +  }
 +}
 
+@@ component.CustomerTable (app.axm)
+ ...
+       tableHeading(text: "Email")
+-      tableHeading(text: "City")
+       tableHeading(text: "Actions")
+ ...
+
+@@ component.CustomerRow (app.axm)
+ ...
+     tableCell { text(value: customer.email) }
+-    tableCell { text(value: customer.city) }
+     tableCell {
+ ...
+
 @@ page.Home (app.axm)
  ...
        failed(error) => { notice(text: describeError(error), tone: "alert") }
@@ -96,7 +114,7 @@ test("axm diff prints the diff, and fails if a version does not compile", () => 
      }
  ...
 `);
-  assert.equal(axm(root, path("after"), path("before")).stdout.split("\n")[0], "4 declarations changed, +1 -13");
+  assert.equal(axm(root, path("after"), path("before")).stdout.split("\n")[0], "7 declarations changed, +4 -13");
 });
 
 /** An empty repository and a way to commit the files in it. */
@@ -119,7 +137,7 @@ test("axm diff reads versions from Git", (t) => {
   commit();
   write(after);
   const files = axm(directory, "HEAD:app.axm", "app.axm");
-  assert.equal(files.stdout.split("\n")[0], "4 declarations changed, +13 -1", files.stderr);
+  assert.equal(files.stdout.split("\n")[0], "7 declarations changed, +13 -4", files.stderr);
   commit();
   assert.equal(axm(directory, "HEAD~1:app.axm", "main:./app.axm").stdout, files.stdout, "a commit equals its checkout");
   const unknown = axm(directory, "nowhere:app.axm", "app.axm");

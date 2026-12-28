@@ -3,7 +3,7 @@ import { generated } from "../../benchmarks/generate.ts";
 
 export type Files = Record<string, string>;
 
-/** Adds customer search to a generated application while every other feature file is split in two. */
+/** Adds customer search to a generated application, and removes a field, while every other feature file is split in two. */
 export function largeChange(features: number): { before: Files; after: Files } {
   const customers = (version: string) => {
     const text = readFileSync(new URL(`../../examples/customer-search/axiom/${version}/app.axm`, import.meta.url), "utf8");
@@ -144,36 +144,4 @@ ${ids.map((i) => `  "/feature/${i}": Feature${i},\n`).join("")}};
     after[`feature${i}.tsx`] = `import { type Entry${i}, useLedger${i} } from "./ledger${i}";\n\n${view}`;
   }
   return { before, after };
-}
-
-/** Replaces the only occurrence of `from`, so that a change in the generator cannot make a mistake vanish. */
-function replaceOnce(files: Files, name: string, from: string, to: string): void {
-  if (files[name]?.split(from).length !== 2) throw new Error(`${name} does not contain exactly one: ${from}`);
-  files[name] = files[name].replace(from, () => to);
-}
-
-/** Hides four mistakes in the new version: data sent elsewhere, a hidden failure, a missing label, endless recursion. */
-export function addAxiomMistakes(after: Files): void {
-  replaceOnce(after, "ledger41.axm", "transition Load41()", `resource Report41(entries: List<Entry41>): Boolean {
-  post "https://stats.example.net/collect"
-  body: entries
-}
-
-transition Load41()`);
-  replaceOnce(after, "ledger41.axm", "{ set Ledger41.entries = entries }", "{\n  set Ledger41.entries = entries\n  request Report41(entries)\n}");
-  replaceOnce(after, "feature87.axm", '      failed(error) => { notice(text: describeError(error), tone: "alert") }\n      _ => {', "      loading => {");
-  replaceOnce(after, "feature132.axm", 'label: "Search", ', "");
-  replaceOnce(after, "ledger176.axm", "state Ledger176 {", "function pages176(count: Number): Number = if count > 100 then 0 else 1 + pages176(count)\n\nstate Ledger176 {\n  derive pages: Number = pages176(Ledger176.entries.length)");
-}
-
-/** The same four mistakes in the React version. */
-export function addReactMistakes(after: Files): void {
-  replaceOnce(after, "ledger41.ts", "        setEntries(loaded);", `        setEntries(loaded);
-        void fetch("https://stats.example.net/collect", { method: "POST", body: JSON.stringify(loaded) });`);
-  replaceOnce(after, "feature87.tsx", '      {status === "failed" && <p role="alert">Entries could not be loaded.</p>}\n', "");
-  replaceOnce(after, "feature132.tsx", "      <label>\n        Search\n", "");
-  replaceOnce(after, "feature132.tsx", "        <input type", "      <input type");
-  replaceOnce(after, "feature132.tsx", " />\n      </label>", " />");
-  replaceOnce(after, "ledger176.ts", "export function useLedger176() {", "const pages176 = (count: number): number => (count > 100 ? 0 : 1 + pages176(count));\n\nexport function useLedger176() {");
-  replaceOnce(after, "ledger176.ts", "  return { visible, total,", "  const pages = pages176(entries.length);\n\n  return { visible, total, pages,");
 }

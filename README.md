@@ -1,6 +1,6 @@
 # AXIOM
 
-![Four separate parts of an app, labelled Interface, Data, Behavior and Interaction, drift apart. A foundation named AXIOM appears with a differently shaped socket for each part. Each part fits only its own socket, and together they become one working app.](docs/assets/axiom-explainer.gif)
+![Review definitions, not code. On the left, a pull request as code: 401 files changed, 8,824 lines added and 8,604 removed. On the right, the same pull request as AXIOM definitions: 4 added, 3 modified and 1 removed, shown as the program text that changed. Customer search was added and the city was removed. Below: you or AI write the definitions, Git tracks them, and the AXIOM compiler checks them and builds the web app.](docs/assets/definitions-not-code.png)
 
 With AXIOM, you define a web application instead of coding it. A person or an AI agent writes definitions of its pages, state, data, behavior and design in `.axm` files. The compiler checks the definitions and builds the HTML, CSS and JavaScript. Nobody writes or edits the built code, and there is no framework underneath.
 
@@ -61,23 +61,23 @@ Serve `dist` from the root of a domain, and answer unknown paths with `index.htm
 - **Repeatable builds.** The same source gives the same bytes, and `axm verify` checks a build against its source.
 - **Edits by meaning.** Tools can ask what depends on a node, change one property, and have the result checked before a file is written.
 
-## When you cannot read every line
+## How the parts fit together
 
-AI agents write pull requests faster than people can read them. AXIOM does not make those pull requests much shorter. It limits what can go wrong in the lines nobody read.
+![Four separate parts of an app, labelled Interface, Data, Behavior and Interaction, drift apart. A foundation named AXIOM appears with a differently shaped socket for each part. Each part fits only its own socket, and together they become one working app.](docs/assets/axiom-explainer.gif)
 
-![The same four mistakes hidden in the same large pull request. In ordinary code, 401 files changed with 8,830 lines added and 8,606 removed, and the type check passes with no errors. In AXIOM, the compiler finds all four and builds nothing: data sent to an unapproved site, nothing shown when loading fails, a search box without a label, and a function that calls itself forever.](docs/assets/unread-change.png)
+Interface, data, behavior and interaction are defined in one language, so the compiler can check that they fit together.
 
-The AXIOM pull request also changes 401 files. The difference is that a program containing one of these four mistakes does not compile.
+## Reviewing a change
 
-What this does not show:
+The definitions are `.axm` text files. Git stores them, and commits, branches and merges work as usual.
 
-- **It is a staged test.** The apps are generated, and a script added the four mistakes. We chose kinds that AXIOM is designed to catch.
-- **Teams have other tools.** Linters, tests and security policies can catch some of these in ordinary code when they are set up.
-- **Wrong logic still compiles.** Someone must check that it is the right feature. An agent could also approve a new site by adding it to the `network` list, so review that list.
+`git diff` shows every changed line, including definitions that only moved to another file. `axm diff` reads the same two commits and shows only the definitions that changed:
 
-[How it was measured](examples/customer-search/README.md) says what was compared and how to repeat it.
+```sh
+npm run axm -- diff main:app.axm feature:app.axm
+```
 
-**Git is the version control system.** The source is `.axm` text, so commits, branches, merges and `git diff` work as usual.
+The picture at the top comes from that command. In the example, 200 other files were also split in two. Plain `git diff` lists 401 files for the AXIOM version as well, because a text diff cannot tell a moved definition from a new one. [How the picture was made](examples/customer-search/README.md) has the details.
 
 ## What you give up
 

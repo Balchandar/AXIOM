@@ -4,7 +4,6 @@ export interface Customer {
   id: number;
   name: string;
   email: string;
-  city: string;
 }
 
 type Status = "loading" | "ready" | "failed";
@@ -88,7 +87,6 @@ function CustomerTable({ customers, selected, onToggle }: CustomerTableProps) {
         <tr>
           <th>Name</th>
           <th>Email</th>
-          <th>City</th>
           <th>Actions</th>
         </tr>
       </thead>
@@ -97,7 +95,6 @@ function CustomerTable({ customers, selected, onToggle }: CustomerTableProps) {
           <tr key={customer.id} className={selected === customer.id ? "selected" : undefined}>
             <td>{customer.name}</td>
             <td>{customer.email}</td>
-            <td>{customer.city}</td>
             <td>
               <button onClick={() => onToggle(customer.id)}>
                 {selected === customer.id ? "Deselect" : "Select"}
