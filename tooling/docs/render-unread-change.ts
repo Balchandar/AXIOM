@@ -107,7 +107,7 @@ footer { position: absolute; left: 60px; bottom: 22px; font-size: 20px; color: #
   <div class="panel react"><p class="kind">Ordinary code</p><h2>${react.files.length} files changed <b class="plus">+${number(react.added)}</b><b class="minus">−${number(react.removed)}</b></h2>
     <div class="tiles">${tiles}</div><p class="ask">Four of these files hide a mistake. Which four?</p>
     <p class="result pass">Type check: passed, 0 errors</p></div>
-  <div class="panel axiom"><p class="kind">AXIOM</p><h2>${found.length} mistakes found</h2>
+  <div class="panel axiom"><p class="kind">AXIOM definitions</p><h2>${found.length} mistakes found</h2>
     <ul>${found.map((d) => mistake(d!)).join("")}</ul>
     <p class="result stop">Compiler check: failed, no app is built</p></div>
 </section>
