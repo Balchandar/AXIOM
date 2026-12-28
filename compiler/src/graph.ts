@@ -191,6 +191,14 @@ export function diffGraphs(before: SemanticGraph, after: SemanticGraph): GraphDi
   };
 }
 
+/** Unchanged nodes that depend on something the diff added, removed or changed, in address order. */
+export function affectedBy(before: SemanticGraph, after: SemanticGraph, diff: GraphDiff): string[] {
+  const touched = [...diff.added, ...diff.removed, ...diff.changed];
+  const affected = new Set([...touched.flatMap((a) => dependents(after, a)), ...diff.removed.flatMap((a) => dependents(before, a))]);
+  for (const a of touched) affected.delete(a);
+  return [...affected].sort(compare);
+}
+
 /**
  * Edges along which a change of value or meaning travels. The others (`writes`, `dispatches`,
  * `requests`, `navigates`) name a declaration without observing it: a link does not change when the

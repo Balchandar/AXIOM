@@ -1,6 +1,6 @@
 # Authoring protocol
 
-How a tool or an AI agent reads and changes an AXIOM program by meaning instead of by text. It is implemented in `compiler/src/edit.ts` and by the `inspect`, `impact` and `edit` commands. It needs no model and is not tied to one.
+How a tool or an AI agent reads and changes an AXIOM program by meaning instead of by text. It is implemented in `compiler/src/edit.ts` and by the `inspect`, `impact`, `diff` and `edit` commands. It needs no model and is not tied to one.
 
 ## Principles
 
@@ -18,6 +18,14 @@ axm graph   app.axm                          # the whole graph
 ```
 
 Addresses are defined in the [semantics](../specification/AXIOM-SEMANTICS.md#semantic-graph). Give a node an `@alias` if it will be edited repeatedly: positional addresses shift when siblings are inserted.
+
+## Comparing
+
+```sh
+axm diff before/app.axm after/app.axm
+```
+
+Prints `added`, `removed`, `changed` and `affected` addresses, as in an edit's [result](#result). Formatting, comments and the module that holds a declaration are not part of the model, so changing them reports nothing. Renaming something reports a removal and an addition. To compare with an earlier commit, check it out with `git worktree add`.
 
 ## Changing
 

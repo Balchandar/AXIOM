@@ -11,7 +11,7 @@ There are no releases yet, and no compatibility is promised before 1.0.
 - Language 0.1: state, transitions, remote resources, components, pages and design tokens in `.axm` files.
 - Compiler that produces HTML, CSS and JavaScript, with incremental rebuilds and byte-identical output for the same source.
 - Browser runtime with no dependencies.
-- `axm` commands: `check`, `build`, `verify`, `dev`, `graph`, `inspect`, `impact` and `edit`.
+- `axm` commands: `check`, `build`, `verify`, `dev`, `graph`, `inspect`, `impact`, `diff` and `edit`.
 - Specification, conformance corpus, and two example applications.
 - Apache 2.0 licence with a runtime exception, and contribution, conduct, security and support documents.
 

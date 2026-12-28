@@ -1,0 +1,38 @@
+import { Customers, CustomerList, OpenCustomers } from "./customers.axm"
+import { CustomerSearch } from "./search.axm"
+import { CustomerTable } from "./table.axm"
+
+application CustomerDesk {
+  id: "example.customer-desk"
+  version: "1.0.0"
+  axiom: "0.1"
+  target: browser
+  title: "Customers"
+  locale: "en"
+  network: ["self"]
+}
+
+design {
+  color surface = #FFFFFF
+  color selected = #DBEAFE
+  space unit = 4px
+}
+
+page Home at "/" {
+  title: "Customers"
+  on enter -> OpenCustomers()
+
+  region(role: "main") {
+    style { padding: space.unit * 6, gap: space.unit * 4 }
+    heading(text: "Customers", level: 1)
+    match CustomerList {
+      idle => {}
+      loading => { notice(text: "Loading customers…", tone: "status") }
+      failed(error) => { notice(text: describeError(error), tone: "alert") }
+      ready(_) => {
+        CustomerSearch @search()
+        CustomerTable @table(customers: Customers.results)
+      }
+    }
+  }
+}

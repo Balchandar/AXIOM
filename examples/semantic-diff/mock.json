@@ -1,0 +1,10 @@
+{
+  "GET /api/customers": {
+    "delay": 100,
+    "body": [
+      { "id": 1, "name": "Mira Okafor", "email": "mira@example.com", "city": "Lagos" },
+      { "id": 2, "name": "Tomas Lind", "email": "tomas@example.com", "city": "Malmö" },
+      { "id": 3, "name": "Ana Reyes", "email": "ana@example.com", "city": "Quito" }
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+import { Customer, Customers, ToggleSelection } from "./customers.axm"
+
+component CustomerTable(customers: List<Customer>) {
+  table(caption: "Customers") {
+    style { background: color.surface }
+    tableRow {
+      tableHeading(text: "Name")
+      tableHeading(text: "Email")
+      tableHeading(text: "City")
+      tableHeading(text: "Actions")
+    }
+    for customer in customers key customer.id {
+      CustomerRow(customer: customer, selected: Customers.selected == some(customer.id))
+    }
+  }
+}
+
+component CustomerRow(customer: Customer, selected: Boolean) {
+  tableRow @row {
+    style when selected { background: color.selected }
+    tableCell { text(value: customer.name) }
+    tableCell { text(value: customer.email) }
+    tableCell { text(value: customer.city) }
+    tableCell {
+      button @toggle(label: if selected then "Deselect" else "Select") { on click -> ToggleSelection(customer.id) }
+    }
+  }
+}

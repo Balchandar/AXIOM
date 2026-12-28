@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import {
-  COMPILER_VERSION, type Compilation, type EditRequest, Session, applyEdit, dependents, directoryInput, formatDiagnostic, sha256, writeOutput,
+  COMPILER_VERSION, type Compilation, type EditRequest, Session, affectedBy, applyEdit, dependents, diffGraphs, directoryInput, formatDiagnostic, sha256, writeOutput,
 } from "../../compiler/src/index.ts";
 import { listFiles } from "../../compiler/src/files.ts";
 import { serve } from "./serve.ts";
@@ -18,6 +18,7 @@ const USAGE = `axm ${COMPILER_VERSION} - the AXIOM compiler
   axm graph   <app.axm>                     print the semantic graph as JSON
   axm inspect <app.axm> [address]           print a node, its content and its relations as JSON
   axm impact  <app.axm> <address>           print what depends on a node
+  axm diff    <old.axm> <new.axm>           print what changed in meaning between two versions
   axm edit    <app.axm> <request.json|-> [--write]
                                             validate a structured edit; apply it with --write
 
@@ -109,6 +110,16 @@ function main(argv: string[]): number {
       if (!c) return 1;
       if (!c.graph!.nodes.some((n) => n.address === argument)) throw new UsageError(`no node at '${argument}'`);
       print({ target: argument, dependents: dependents(c.graph!, argument) });
+      return 0;
+    }
+    case "diff": {
+      if (argument === undefined) throw new UsageError("axm diff needs two source files");
+      const before = compiled();
+      const after = new Session().compile(directoryInput(argument));
+      report(after);
+      if (!before || !after.ok) return 1;
+      const diff = diffGraphs(before.graph!, after.graph!);
+      print({ ...diff, affected: affectedBy(before.graph!, after.graph!, diff) });
       return 0;
     }
     case "edit": {

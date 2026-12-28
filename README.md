@@ -59,6 +59,14 @@ Serve `dist` from the root of a domain, and answer unknown paths with `index.htm
 - **Repeatable builds.** The same source gives the same bytes, and `axm verify` checks a build against its source.
 - **Edits by meaning.** Tools can ask what depends on a node, change one property, and have the result checked before a file is written.
 
+## Review by meaning
+
+Large updates often mix a small feature with a lot of moved code. `git diff` shows every line. `axm diff` shows which parts of the application changed.
+
+![One update shown two ways. git diff reports 8,815 lines in 401 files. axm diff reports 7 changed parts: the search text, the matching customers, the search transition, the search box and its field, its place on the page, and the table that now shows the results.](docs/assets/semantic-diff.png)
+
+This is a measured but favourable case: a generated test app in which 200 files were split while one feature was added. For a small change on its own, the Git diff is already short. Git stays the version control system, the reason for a change still belongs in the commit message, and the code still needs review. You can [run a small version yourself](examples/semantic-diff/README.md).
+
 ## What you give up
 
 - No third-party components, charts or npm packages. There is no way to call JavaScript.
@@ -77,6 +85,7 @@ Whether AI agents write AXIOM well has **not** been tested. That experiment come
 | `axm dev app.axm` | serve, recompiling on each page load |
 | `axm inspect app.axm [address]` | show a node and what it uses |
 | `axm impact app.axm address` | show what depends on a node |
+| `axm diff old.axm new.axm` | show what changed in meaning between two versions |
 | `axm edit app.axm request.json [--write]` | validate or apply a structured edit |
 
 Run them as `npm run axm -- <command>`.

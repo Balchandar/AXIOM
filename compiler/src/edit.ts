@@ -3,7 +3,7 @@ import type { Decl, Expr } from "./ast.ts";
 import { declAddress } from "./ast.ts";
 import { STYLES } from "./catalog.ts";
 import type { Diagnostic, Span } from "./diagnostics.ts";
-import { type GraphDiff, type Location, dependents, diffGraphs, unitAddress } from "./graph.ts";
+import { type GraphDiff, type Location, affectedBy, diffGraphs, unitAddress } from "./graph.ts";
 import { semanticHash } from "./hash.ts";
 import { SyntaxFailure } from "./lexer.ts";
 import { type Parser, parseFragment } from "./parser.ts";
@@ -86,13 +86,10 @@ export function applyEdit(session: Session, input: Input, request: EditRequest):
   if (!current.ok || !current.graph) return { ...reject("AXM7005", "the edited program is not valid"), diagnostics: current.diagnostics };
 
   const diff = diffGraphs(before.graph, current.graph!);
-  const touched = [...diff.added, ...diff.removed, ...diff.changed];
-  const affected = new Set([...touched.flatMap((a) => dependents(current.graph!, a)), ...diff.removed.flatMap((a) => dependents(before.graph!, a))]);
-  for (const a of touched) affected.delete(a);
   const outputs = [...current.files].filter(([path, data]) => !sameBytes(before.files.get(path), data)).map(([path]) => path);
   return {
     ok: true, diagnostics: current.diagnostics, graphHash: current.graph!.hash, buildId: current.manifest!.buildId,
-    diff, affected: [...affected].sort(), outputs, sources: edited, compilation: current,
+    diff, affected: affectedBy(before.graph, current.graph!, diff), outputs, sources: edited, compilation: current,
   };
 }
 

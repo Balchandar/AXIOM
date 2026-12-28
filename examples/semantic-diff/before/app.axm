@@ -1,0 +1,86 @@
+application CustomerDesk {
+  id: "example.customer-desk"
+  version: "1.0.0"
+  axiom: "0.1"
+  target: browser
+  title: "Customers"
+  locale: "en"
+  network: ["self"]
+}
+
+design {
+  color surface = #FFFFFF
+  color selected = #DBEAFE
+  space unit = 4px
+}
+
+record Customer {
+  id: Number
+  name: Text
+  email: Text
+  city: Text
+}
+
+state Customers {
+  all: List<Customer> = []
+  selected: Optional<Number> = none
+  derive sorted: List<Customer> = Customers.all.sortBy(c => c.name)
+}
+
+resource CustomerList: List<Customer> {
+  get "/api/customers"
+  on success(customers) -> CustomersLoaded(customers)
+}
+
+transition OpenCustomers() { request CustomerList() }
+
+transition CustomersLoaded(customers: List<Customer>) {
+  set Customers.all = customers
+}
+
+transition ToggleSelection(id: Number) {
+  set Customers.selected = if Customers.selected == some(id) then none else some(id)
+}
+
+component CustomerTable(customers: List<Customer>) {
+  table(caption: "Customers") {
+    style { background: color.surface }
+    tableRow {
+      tableHeading(text: "Name")
+      tableHeading(text: "Email")
+      tableHeading(text: "City")
+      tableHeading(text: "Actions")
+    }
+    for customer in customers key customer.id {
+      CustomerRow(customer: customer, selected: Customers.selected == some(customer.id))
+    }
+  }
+}
+
+component CustomerRow(customer: Customer, selected: Boolean) {
+  tableRow @row {
+    style when selected { background: color.selected }
+    tableCell { text(value: customer.name) }
+    tableCell { text(value: customer.email) }
+    tableCell { text(value: customer.city) }
+    tableCell {
+      button @toggle(label: if selected then "Deselect" else "Select") { on click -> ToggleSelection(customer.id) }
+    }
+  }
+}
+
+page Home at "/" {
+  title: "Customers"
+  on enter -> OpenCustomers()
+
+  region(role: "main") {
+    style { padding: space.unit * 6, gap: space.unit * 4 }
+    heading(text: "Customers", level: 1)
+    match CustomerList {
+      idle => {}
+      loading => { notice(text: "Loading customers…", tone: "status") }
+      failed(error) => { notice(text: describeError(error), tone: "alert") }
+      ready(_) => { CustomerTable @table(customers: Customers.sorted) }
+    }
+  }
+}
