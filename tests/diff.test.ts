@@ -4,9 +4,9 @@ import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { affectedBy, diffGraphs, directoryInput } from "../compiler/src/index.ts";
+import { Session, affectedBy, diffGraphs, directoryInput } from "../compiler/src/index.ts";
+import { addAxiomMistakes, largeChange } from "../tooling/docs/large-change.ts";
 import { compileOk, memoryInput } from "./helpers.ts";
-import { largeChange } from "./large-change.ts";
 
 const root = join(import.meta.dirname, "..");
 const version = (name: string) => directoryInput(join(root, "examples/customer-search/axiom", name, "app.axm"));
@@ -46,6 +46,15 @@ test("the diff stays the size of the feature when every other file is reorganise
 });
 
 const axm = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(root, "tooling/cli/axm.ts"), "diff", ...args], { cwd, encoding: "utf8" });
+
+test("four mistakes hidden in a large change are all reported in one run", () => {
+  const { after } = largeChange(200);
+  addAxiomMistakes(after);
+  const c = new Session().compile(memoryInput(after));
+  assert.equal(c.ok, false);
+  assert.equal(c.files.size, 0, "nothing is generated");
+  assert.deepEqual(c.diagnostics.map((d) => `${d.file} ${d.code}`), ["feature132.axm AXM3020", "feature87.axm AXM3034", "ledger176.axm AXM3040", "ledger41.axm AXM3007"]);
+});
 
 test("axm diff prints the diff, and fails if a version does not compile", () => {
   const path = (name: string) => join(root, "examples/customer-search/axiom", name, "app.axm");

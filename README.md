@@ -59,13 +59,23 @@ Serve `dist` from the root of a domain, and answer unknown paths with `index.htm
 - **Repeatable builds.** The same source gives the same bytes, and `axm verify` checks a build against its source.
 - **Edits by meaning.** Tools can ask what depends on a node, change one property, and have the result checked before a file is written.
 
-## Changes in Git
+## When you cannot read every line
 
-The source of an AXIOM app is `.axm` text, and Git is its version control system. Commits, branches, merges and pull requests work as usual, and `git diff` shows the program itself, not generated code.
+AI agents write pull requests faster than people can read them. AXIOM does not make those pull requests much shorter. It limits what can go wrong in the lines nobody read.
 
-![The same feature as a plain Git diff in two languages. Adding customer search to a small app takes 24 added lines and 1 removed in React, and 15 added and 1 removed in AXIOM.](docs/assets/feature-diff.png)
+![The same four mistakes hidden in the same large pull request. In ordinary code, 401 files changed with 8,830 lines added and 8,606 removed, and the type check passes with no errors. In AXIOM, the compiler finds all four and builds nothing: data sent to an unapproved site, nothing shown when loading fails, a search box without a label, and a function that calls itself forever.](docs/assets/unread-change.png)
 
-This is one small example written for the comparison, not a benchmark. Another React style would give other counts. Both versions are in [`examples/customer-search`](examples/customer-search/README.md).
+The AXIOM pull request also changes 401 files. The difference is that a program containing one of these four mistakes does not compile.
+
+What this does not show:
+
+- **It is a staged test.** The apps are generated, and a script added the four mistakes. We chose kinds that AXIOM is designed to catch.
+- **Teams have other tools.** Linters, tests and security policies can catch some of these in ordinary code when they are set up.
+- **Wrong logic still compiles.** Someone must check that it is the right feature. An agent could also approve a new site by adding it to the `network` list, so review that list.
+
+[How it was measured](examples/customer-search/README.md) says what was compared and how to repeat it.
+
+**Git is the version control system.** The source is `.axm` text, so commits, branches, merges and `git diff` work as usual.
 
 ## What you give up
 
@@ -73,7 +83,7 @@ This is one small example written for the comparison, not a benchmark. Another R
 - No component-local state, timers, storage or server rendering.
 - Tested in Chromium only, and not ready for production.
 
-Whether AI agents write AXIOM well has **not** been tested. That experiment comes next and decides whether the project continues. The [evaluation](research/IDEA-EVALUATION.md) explains why, compares AXIOM with Elm, Mint, Jac and A2UI, and recommends a new name before any release.
+Whether AI agents write AXIOM well has **not** been tested. That experiment comes next and decides whether the project continues. The [evaluation](research/IDEA-EVALUATION.md) explains why, compares AXIOM with earlier projects, and recommends a new name before any release.
 
 ## Commands
 
