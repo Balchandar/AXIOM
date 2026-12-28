@@ -1,145 +1,138 @@
-// Draws docs/assets/semantic-diff.png from the real output of `git diff` and `axm diff` on the change
-// built by large-change.ts. Usage: node tooling/docs/render-semantic-diff.ts [output.png]
-import { spawnSync } from "node:child_process";
+// Draws docs/assets/semantic-diff.png: one update as a Git diff of React code, and as `axm diff` on the
+// same update in AXIOM. Everything shown is measured on the repositories built by large-change.ts.
+// Usage: node tooling/docs/render-semantic-diff.ts [output.png]
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { diffGraphs, directoryInput, Session, sha256 } from "../../compiler/src/index.ts";
-import { FEATURES, writeVersions } from "./large-change.ts";
+import { FEATURES, writeRepositories } from "./large-change.ts";
 
-const directory = mkdtempSync(join(tmpdir(), "axiom-diff-"));
-process.on("exit", () => rmSync(directory, { recursive: true, force: true }));
-writeVersions(directory);
-
-/** What each changed part means to a reader. Generation fails if the diff no longer matches. */
+/** The reader's words for each changed part. Generation fails if the diff no longer matches. */
 const MEANING: Record<string, string> = {
-  "state.Customers.query": "the text being searched for",
-  "state.Customers.results": "the customers that match",
-  "transition.Search": "runs when the text changes",
+  "state.Customers.query": "remembers the search text",
+  "state.Customers.results": "customers that match it",
+  "transition.Search": "runs as the text changes",
   "component.CustomerSearch": "the search box",
   "component.CustomerSearch@query": "its input field",
   "page.CustomerPage@search": "placed on the page",
-  "page.CustomerPage@table": "now shows the results",
+  "page.CustomerPage@table": "now lists the matches",
 };
 const UNTOUCHED = ["state.Customers.selected", "transition.ToggleSelection"];
+/** The first file in view on the left. Git lists files by name, so this is partway through. */
+const SCROLLED_TO = "feature117.tsx";
+const FILES_SHOWN = 13, LINES_SHOWN = 16, LINES_BEFORE_ADDITION = 12;
 
-interface FileDiff { name: string; lines: { sign: "+" | "-"; text: string }[] }
+const directory = mkdtempSync(join(tmpdir(), "axiom-diff-"));
+process.on("exit", () => rmSync(directory, { recursive: true, force: true }));
+writeRepositories(directory);
 
-function gitDiff(): FileDiff[] {
-  // Exit status 1 means "different".
-  const { stdout, status } = spawnSync("git", ["diff", "--no-index", "-U0", "before", "after"], { cwd: directory, encoding: "utf8", maxBuffer: 1 << 26 });
-  if (status !== 1) throw new Error("git diff failed");
-  return stdout.split(/^diff --git .*\n/m).slice(1).map((part) => ({
-    name: /^\+\+\+ .*\/([^/\n]+)$/m.exec(part)![1]!,
-    lines: part.slice(part.indexOf("\n@@") + 1).split("\n").filter((l) => /^[+-]/.test(l)).map((l) => ({ sign: l[0] as "+" | "-", text: l.slice(1) })),
-  }));
+const run = (repository: string, command: string, ...args: string[]) =>
+  execFileSync(command, args, { cwd: join(directory, repository), encoding: "utf8", maxBuffer: 1 << 28 });
+const axm = (...args: string[]) => run("axiom", process.execPath, fileURLToPath(new URL("../cli/axm.ts", import.meta.url)), ...args);
+
+interface Counts { files: { name: string; added: number; removed: number }[]; added: number; removed: number }
+function counts(repository: string): Counts {
+  const files = run(repository, "git", "diff", "--no-renames", "--numstat", "main", "feature").trim().split("\n").map((line) => {
+    const [added, removed, name] = line.split("\t") as [string, string, string];
+    return { name, added: Number(added), removed: Number(removed) };
+  });
+  const sum = (key: "added" | "removed") => files.reduce((n, f) => n + f[key], 0);
+  return { files, added: sum("added"), removed: sum("removed") };
 }
 
-/** Lines that were removed in one place and added, unchanged, in another. */
-function movedLines(files: FileDiff[]): number {
-  const removed = new Map<string, number>();
-  const all = files.flatMap((f) => f.lines);
-  for (const l of all) if (l.sign === "-") removed.set(l.text.trim(), (removed.get(l.text.trim()) ?? 0) + 1);
-  let moved = 0;
-  for (const l of all) {
-    const left = l.sign === "+" ? (removed.get(l.text.trim()) ?? 0) : 0;
-    if (left > 0) moved += 2;
-    if (left > 0) removed.set(l.text.trim(), left - 1);
-  }
-  return moved;
-}
-
-const graph = (version: string) => {
-  const c = new Session().compile(directoryInput(join(directory, version, "app.axm")));
-  if (!c.ok || !c.graph) throw new Error(`${version} does not compile`);
-  return c.graph;
-};
-
-const files = gitDiff();
-const before = graph("before"), after = graph("after");
-const diff = diffGraphs(before, after);
+const react = counts("react"), axiom = counts("axiom");
+const versions = ["main:app.axm", "feature:app.axm"];
+const diff = JSON.parse(axm("diff", ...versions, "--json")) as { added: string[]; removed: string[]; changed: string[]; affected: string[] };
 const parts = [...diff.added, ...diff.removed, ...diff.changed];
 if (parts.toSorted().join() !== Object.keys(MEANING).toSorted().join()) throw new Error(`the example changed; update MEANING: ${parts.join(", ")}`);
-for (const u of UNTOUCHED) if (parts.includes(u) || !after.nodes.some((n) => n.address === u)) throw new Error(`${u} is not untouched`);
+for (const address of UNTOUCHED) {
+  axm("inspect", ...[join(directory, "axiom/app.axm"), address]); // fails if there is no such part
+  if (parts.includes(address) || diff.affected.includes(address)) throw new Error(`${address} is not untouched`);
+}
 
-const total = files.reduce((n, f) => n + f.lines.length, 0);
-const featureFiles = files.filter((f) => f.name === "customers.axm").length;
-if (featureFiles !== 1) throw new Error("the feature should be in one file");
-/** Scattered but repeatable, so the drawing does not point at the feature. */
-const scattered = files.toSorted((a, b) => (sha256(a.name) < sha256(b.name) ? -1 : 1));
-const count = (n: number) => n.toLocaleString("en-US");
-/** One changed file as a tiny page: each stripe is one or more changed lines. */
-const tile = (f: FileDiff) => {
-  const stripes = 6;
-  return `<div>${Array.from({ length: stripes }, (_, i) => {
-    const line = f.lines[Math.floor((i * f.lines.length) / stripes)]!;
-    return `<b class="${line.sign === "+" ? "add" : "del"}" style="width:${30 + Math.min(line.text.trim().length, 70)}%"></b>`;
-  }).join("")}</div>`;
-};
+const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+const number = (n: number) => n.toLocaleString("en-US");
+const tally = (c: { added: number; removed: number }) => `<b class="plus">+${number(c.added)}</b> <b class="minus">−${number(c.removed)}</b>`;
+
+const start = react.files.findIndex((f) => f.name === SCROLLED_TO);
+const listed = react.files.slice(start, start + FILES_SHOWN);
+const hunk = run("react", "git", "diff", "--no-renames", "main", "feature", "--", SCROLLED_TO).split("\n").slice(4).filter((l) => !l.startsWith("@@"));
+const from = Math.max(0, hunk.findIndex((l) => l[0] === "+") - LINES_BEFORE_ADDITION);
+const code = hunk.slice(from, from + LINES_SHOWN).map((l) => `<p class="${l[0] === "+" ? "add" : l[0] === "-" ? "del" : ""}">${escape(l) || " "}</p>`).join("");
+
 const row = ([address, meaning]: [string, string]) => {
   const added = diff.added.includes(address);
   return `<li><em class="${added ? "plus" : "tilde"}">${added ? "+" : "~"}</em><code>${address}</code><span>${meaning}</span></li>`;
 };
 const steps: [string, string, string?][] = [
-  ["Developer intent", "said in the commit message"],
-  [".axm source", "tracked by Git", "git"],
-  ["Semantic model", "compared by axm diff", "axm"],
-  ["Compiler", "rejects invalid programs"],
-  ["Application", "HTML, CSS and JavaScript"],
+  ["AI agent or developer", "writes the change"],
+  ["Git", "stores, compares and merges it"],
+  ["axm diff", "reads both commits as meaning", "axm"],
+  ["Reviewer", "sees the change, then checks the code"],
 ];
 
 const html = `<!doctype html><meta charset="utf-8"><style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { width: 1920px; height: 1080px; padding: 52px 64px 0; color: #e8edf2; font: 26px/1.35 Inter, sans-serif;
-  background: #15191e; background-image: linear-gradient(#1c2228 1px, transparent 1px), linear-gradient(90deg, #1c2228 1px, transparent 1px); background-size: 40px 40px; }
+body { position: relative; width: 1920px; height: 1080px; padding: 46px 60px 0; color: #e8edf2; font: 26px/1.35 Inter, sans-serif; background-color: #15191e;
+  background-image: linear-gradient(#1c2228 1px, transparent 1px), linear-gradient(90deg, #1c2228 1px, transparent 1px); background-size: 40px 40px; }
 h1 { font-size: 60px; font-weight: 650; letter-spacing: -1.6px; line-height: 1.1; }
-.lead { margin-top: 14px; font-size: 30px; color: #a9b4c0; }
-.panels { display: grid; grid-template-columns: 832px 1fr; gap: 40px; margin-top: 34px; }
-.panel { height: 594px; padding: 28px 32px; background: #1b2027; border: 2px solid #2c343d; border-radius: 14px; position: relative; }
+.lead { margin-top: 12px; font-size: 30px; color: #a9b4c0; }
+.panels { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin-top: 30px; }
+.panel { position: relative; height: 640px; padding: 24px 30px; background: #1b2027; border: 2px solid #2c343d; border-radius: 14px; overflow: hidden; }
 .panel.axm { border-color: #3f8fe0; }
-h2 { display: flex; justify-content: space-between; align-items: baseline; font-size: 38px; font-weight: 650; letter-spacing: -.6px; }
-h2 code { font-size: 27px; color: #8d99a6; font-weight: 500; }
-.axm h2 { color: #6fb4ff; }
-code { font-family: "JetBrains Mono", monospace; }
-.files { display: grid; grid-template-columns: repeat(27, 1fr); gap: 5px; margin-top: 20px; }
-.files div { height: 22px; padding: 2px; background: #252c34; border-radius: 2px; overflow: hidden; }
-.files b { display: block; height: 2px; margin-bottom: 1.2px; } .del { background: #e06c75; } .add { background: #58b889; }
-.note { position: absolute; left: 32px; right: 32px; bottom: 26px; font-size: 28px; }
-ul { list-style: none; margin-top: 18px; }
-li { display: flex; align-items: center; height: 49px; white-space: nowrap; }
-li em { width: 34px; font: 700 28px "JetBrains Mono", monospace; } .plus { color: #53d3c8; } .tilde { color: #e3b562; }
-li code { width: 492px; font-size: 25px; } li span { color: #b9c4cf; font-size: 25px; }
-.flow { display: flex; margin-top: 38px; }
-.step { position: relative; flex: 1; margin-right: 54px; } .step:last-child { margin-right: 0; }
-.step div { height: 68px; display: grid; place-items: center; background: #1b2027; border: 2px solid #3a444f; border-radius: 10px; font-size: 28px; font-weight: 600; }
-.step p { margin-top: 10px; text-align: center; font-size: 24px; color: #a9b4c0; white-space: nowrap; }
-.step:not(:last-child)::after { content: ""; position: absolute; left: calc(100% + 8px); top: 33px; width: 32px; height: 2px; background: #8d99a6; }
-.step:not(:last-child)::before { content: ""; position: absolute; left: calc(100% + 28px); top: 28px; width: 11px; height: 11px; border: solid #8d99a6; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.kind { font-size: 25px; color: #a9b4c0; display: flex; justify-content: space-between; } .kind code { color: #8d99a6; font-size: 24px; }
+h2 { margin-top: 4px; font-size: 42px; font-weight: 650; letter-spacing: -.8px; white-space: nowrap; } h2 b { font-size: 34px; margin-left: 10px; letter-spacing: 0; }
+.axm h2 { display: flex; justify-content: space-between; align-items: baseline; color: #6fb4ff; } h2 small { font-size: 25px; font-weight: 500; letter-spacing: 0; color: #a9b4c0; } h2 small b { font-size: 25px; font-weight: 600; margin-left: 6px; }
+.plus { color: #58c596; } .minus { color: #ec7a83; } .tilde { color: #e3b562; }
+code, .files, .code { font-family: "JetBrains Mono", monospace; font-variant-ligatures: none; }
+.diff { display: grid; grid-template-columns: 306px 1fr; margin-top: 16px; height: 424px; border: 1px solid #2c343d; border-radius: 8px; overflow: hidden; }
+.files { padding: 10px 14px; font-size: 18px; border-right: 1px solid #2c343d; color: #b9c4cf; }
+.files p { display: flex; height: 28.4px; } .files p :first-child { flex: 1; } .files p b { margin-left: 8px; font-weight: 500; }
+.files .more { margin-top: 5px; color: #e8edf2; font-weight: 600; font-size: 20px; }
+.code { font-size: 18px; white-space: pre; overflow: hidden; } .code p { height: 26.5px; line-height: 26.5px; padding: 0 12px; color: #8d99a6; }
+.code .add { background: #1b3a2d; color: #a8dfc4; } .code .del { background: #45242a; color: #f0b0b5; }
+.note { white-space: nowrap; position: absolute; left: 30px; right: 30px; bottom: 24px; font-size: 28px; font-weight: 550; }
+ul { list-style: none; margin-top: 16px; }
+li { display: flex; align-items: center; height: 50px; white-space: nowrap; }
+li em { width: 32px; font: 700 28px "JetBrains Mono", monospace; }
+li code { width: 470px; font-size: 25px; } li span { color: #b9c4cf; font-size: 25px; }
+.detail { margin: 4px 0 0 32px; font: 23px "JetBrains Mono", monospace; color: #8d99a6; } .detail b { font-weight: 500; }
+.flow { display: flex; margin-top: 28px; }
+.step { position: relative; flex: 1; margin-right: 56px; } .step:last-child { margin-right: 0; }
+.step div { height: 60px; display: grid; place-items: center; background: #1b2027; border: 2px solid #3a444f; border-radius: 10px; font-size: 27px; font-weight: 600; }
+.step p { margin-top: 8px; text-align: center; font-size: 23px; color: #a9b4c0; white-space: nowrap; }
+.step:not(:last-child)::after { content: ""; position: absolute; left: calc(100% + 9px); top: 29px; width: 32px; height: 2px; background: #8d99a6; }
+.step:not(:last-child)::before { content: ""; position: absolute; left: calc(100% + 29px); top: 24px; width: 11px; height: 11px; border: solid #8d99a6; border-width: 2px 2px 0 0; transform: rotate(45deg); }
 .step.axm div { border-color: #3f8fe0; color: #6fb4ff; } .step.axm p { color: #6fb4ff; }
-footer { position: absolute; left: 64px; bottom: 32px; font-size: 22px; color: #8d99a6; }
+footer { position: absolute; left: 60px; bottom: 24px; font-size: 21px; color: #8d99a6; }
 </style>
-<h1>Review what actually changed, not every line that moved</h1>
-<p class="lead">One update, two views: customer search was added while ${FEATURES} other files were each split in two.</p>
+<h1>When AI writes the pull request, can you see what changed?</h1>
+<p class="lead">The same update in Git, twice: customer search was added while ${FEATURES} other files were reorganised.</p>
 <section class="panels">
-  <div class="panel"><h2>${count(total)} lines in ${files.length} files <code>git diff</code></h2>
-    <div class="files">${scattered.map(tile).join("")}</div>
-    <p class="note">Customer search is in one of these files. Which one?</p></div>
-  <div class="panel axm"><h2>${parts.length} parts changed <code>axm diff</code></h2>
+  <div class="panel"><p class="kind">TypeScript and React <code>git diff main feature</code></p>
+    <h2>${react.files.length} files changed ${tally(react)}</h2>
+    <div class="diff"><div class="files">${listed.map((f) => `<p><span>${f.name}</span><b class="plus">+${f.added}</b><b class="minus">−${f.removed}</b></p>`).join("")}<p class="more">and ${react.files.length - listed.length} more files</p></div>
+    <div class="code">${code}</div></div>
+    <p class="note">Where is the search? Is customer selection still intact?</p></div>
+  <div class="panel axm"><p class="kind">AXIOM <code>axm diff ${versions.join(" ")}</code></p>
+    <h2>${parts.length} parts changed <small>in Git: ${axiom.files.length} files ${tally(axiom)}</small></h2>
     <ul>${Object.entries(MEANING).map(row).join("")}</ul>
-    <p class="note">Not in the list, so not edited: customer selection.</p></div>
+    <p class="detail">customers: <b class="minus">Customers.sorted</b> → <b class="plus">Customers.results</b></p>
+    <p class="note">Search was added. Customer selection was not edited.</p></div>
 </section>
 <section class="flow">${steps.map(([name, note, tag]) => `<div class="step ${tag ?? ""}"><div>${name}</div><p>${note}</p></div>`).join("")}</section>
-<footer>Measured on a generated ${FEATURES}-feature AXIOM test app. ${count(movedLines(files))} of the lines only moved. A semantic diff guides code review; it does not replace it.</footer>`;
+<footer>Measured on generated ${FEATURES}-feature test apps. axm diff works only on apps written in AXIOM. It guides code review; it does not replace it.</footer>`;
+if (!axm("diff", ...versions).includes("customers: Customers.sorted → Customers.results")) throw new Error("the detail line no longer matches the diff");
 
 const output = process.argv[2] ?? fileURLToPath(new URL("../../docs/assets/semantic-diff.png", import.meta.url));
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 });
 await page.setContent(html);
 await page.evaluate("document.fonts.ready.then(() => {})");
-const overflow = await page.evaluate("[...document.querySelectorAll('.panel, .step p, .step div, li')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => `${e.textContent.slice(0, 60)}: ${e.scrollWidth} > ${e.clientWidth}`).join('\\n')") as string;
-if (overflow !== "") throw new Error(`text does not fit:\n${overflow}`);
+const overflow = await page.evaluate("[...document.querySelectorAll('h2, .kind, .note, .files p, .step p, .step div, li')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent).join(', ')");
+if (overflow !== "") throw new Error(`text does not fit: ${overflow}`);
 await page.screenshot({ path: output });
 await browser.close();
-process.stdout.write(`${output}: ${total} lines, ${parts.length} parts\n`);
+process.stdout.write(`${output}\nreact: ${react.files.length} files, +${react.added} -${react.removed}\naxiom: ${axiom.files.length} files, +${axiom.added} -${axiom.removed}, ${parts.length} parts\n`);

@@ -61,11 +61,17 @@ Serve `dist` from the root of a domain, and answer unknown paths with `index.htm
 
 ## Review by meaning
 
-Large updates often mix a small feature with a lot of moved code. `git diff` shows every line. `axm diff` shows which parts of the application changed.
+A pull request written by an AI agent can touch hundreds of files. Git shows every line, and the reviewer has to work out what the application now does differently. For a program written in AXIOM, `axm diff` reads two Git commits and lists the parts whose meaning changed.
 
-![One update shown two ways. git diff reports 8,815 lines in 401 files. axm diff reports 7 changed parts: the search text, the matching customers, the search transition, the search box and its field, its place on the page, and the table that now shows the results.](docs/assets/semantic-diff.png)
+![The same update shown twice. In TypeScript and React, git diff reports 401 files changed, 8,824 lines added and 8,601 removed. In AXIOM, axm diff reports 7 changed parts: the search text, the matching customers, the search transition, the search box and its field, its place on the page, and the table that now lists the matches.](docs/assets/semantic-diff.png)
 
-This is a measured but favourable case: a generated test app in which 200 files were split while one feature was added. For a small change on its own, the Git diff is already short. Git stays the version control system, the reason for a change still belongs in the commit message, and the code still needs review. You can [run a small version yourself](examples/semantic-diff/README.md).
+```sh
+axm diff main:app.axm feature:app.axm
+```
+
+Git remains the only version control system: it stores, compares and merges the source files as usual.
+
+**Read the picture fairly.** Both apps are generated for this test, and a script made the change, not an AI agent. It is a favourable case, because 200 files were reorganised while one feature was added. In React, the feature alone is 25 changed lines and easy to review. `axm diff` says what changed, not why, and not whether it is right. You can [repeat the measurement](examples/semantic-diff/README.md).
 
 ## What you give up
 
@@ -85,7 +91,7 @@ Whether AI agents write AXIOM well has **not** been tested. That experiment come
 | `axm dev app.axm` | serve, recompiling on each page load |
 | `axm inspect app.axm [address]` | show a node and what it uses |
 | `axm impact app.axm address` | show what depends on a node |
-| `axm diff old.axm new.axm` | show what changed in meaning between two versions |
+| `axm diff main:app.axm app.axm` | show what changed in meaning between two files or Git commits |
 | `axm edit app.axm request.json [--write]` | validate or apply a structured edit |
 
 Run them as `npm run axm -- <command>`.

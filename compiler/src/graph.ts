@@ -191,6 +191,19 @@ export function diffGraphs(before: SemanticGraph, after: SemanticGraph): GraphDi
   };
 }
 
+/** One line on what a node is, or on how it differs from `old`. */
+export function describeNode(node: GraphNode, old?: GraphNode): string {
+  const facts = (n: GraphNode): Map<string, string> => new Map([
+    ...(n.type === undefined ? [] : [["type", n.type] as const]), ...Object.entries(n.props),
+    ...(old === undefined ? [] : [["kind", n.kind], ["parent", n.parent ?? "none"], ["position", String(n.order ?? 0)]] as const),
+  ]);
+  const now = facts(node);
+  if (old === undefined) return [...now].filter(([, v]) => v !== "").map(([k, v]) => `${k}: ${v}`).join(", ");
+  const then = facts(old);
+  return [...new Set([...then.keys(), ...now.keys()])].filter((k) => then.get(k) !== now.get(k))
+    .map((k) => `${k}: ${then.get(k) ?? "none"} \u2192 ${now.get(k) ?? "none"}`).join(", ");
+}
+
 /** Unchanged nodes that depend on something the diff added, removed or changed, in address order. */
 export function affectedBy(before: SemanticGraph, after: SemanticGraph, diff: GraphDiff): string[] {
   const touched = [...diff.added, ...diff.removed, ...diff.changed];

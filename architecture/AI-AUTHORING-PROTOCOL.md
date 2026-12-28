@@ -22,10 +22,16 @@ Addresses are defined in the [semantics](../specification/AXIOM-SEMANTICS.md#sem
 ## Comparing
 
 ```sh
-axm diff before/app.axm after/app.axm
+axm diff main:web/app.axm feature:web/app.axm   # two Git commits
+axm diff HEAD:web/app.axm web/app.axm           # the last commit and the files on disk
+axm diff before/app.axm after/app.axm --json    # two directories, for a tool to read
 ```
 
-Prints `added`, `removed`, `changed` and `affected` addresses, as in an edit's [result](#result). Formatting, comments and the module that holds a declaration are not part of the model, so changing them reports nothing. Renaming something reports a removal and an addition. To compare with an earlier commit, check it out with `git worktree add`.
+Added parts are marked `+`, removed `-`, changed `~`, and unchanged parts that depend on them `?`. A changed part shows each property's old and new value. `--json` prints `added`, `removed`, `changed` and `affected` addresses, as in an edit's [result](#result).
+
+A Git version is written as Git writes it, `revision:path`, and is read from the repository without checking it out. Both versions must compile.
+
+Formatting, comments and the module that holds a declaration are not part of the model, so changing them reports nothing. Renaming something reports a removal and an addition.
 
 ## Changing
 

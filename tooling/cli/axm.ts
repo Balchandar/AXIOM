@@ -3,9 +3,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import {
-  COMPILER_VERSION, type Compilation, type EditRequest, Session, affectedBy, applyEdit, dependents, diffGraphs, directoryInput, formatDiagnostic, sha256, writeOutput,
+  COMPILER_VERSION, type Compilation, type EditRequest, type GraphNode, Session, affectedBy, applyEdit, dependents, describeNode, diffGraphs, directoryInput, formatDiagnostic, sha256, writeOutput,
 } from "../../compiler/src/index.ts";
 import { listFiles } from "../../compiler/src/files.ts";
+import { versionInput } from "./git.ts";
 import { serve } from "./serve.ts";
 
 const USAGE = `axm ${COMPILER_VERSION} - the AXIOM compiler
@@ -18,11 +19,12 @@ const USAGE = `axm ${COMPILER_VERSION} - the AXIOM compiler
   axm graph   <app.axm>                     print the semantic graph as JSON
   axm inspect <app.axm> [address]           print a node, its content and its relations as JSON
   axm impact  <app.axm> <address>           print what depends on a node
-  axm diff    <old.axm> <new.axm>           print what changed in meaning between two versions
+  axm diff    <old> <new>                   print what changed in meaning between two versions;
+                                            a version is a file, or a Git path such as main:app.axm
   axm edit    <app.axm> <request.json|-> [--write]
                                             validate a structured edit; apply it with --write
 
-  --json      machine-readable output for check and build
+  --json      machine-readable output for check, build and diff
 `;
 
 class UsageError extends Error {}
@@ -113,13 +115,24 @@ function main(argv: string[]): number {
       return 0;
     }
     case "diff": {
-      if (argument === undefined) throw new UsageError("axm diff needs two source files");
-      const before = compiled();
-      const after = new Session().compile(directoryInput(argument));
+      if (argument === undefined) throw new UsageError("axm diff needs two versions");
+      const [before, after] = [file, argument].map((name) => new Session().compile(versionInput(name))) as [Compilation, Compilation];
+      report(before);
       report(after);
-      if (!before || !after.ok) return 1;
+      if (!before.ok || !after.ok) return 1;
       const diff = diffGraphs(before.graph!, after.graph!);
-      print({ ...diff, affected: affectedBy(before.graph!, after.graph!, diff) });
+      const affected = affectedBy(before.graph!, after.graph!, diff);
+      if (values.json) {
+        print({ ...diff, affected });
+        return 0;
+      }
+      const [old, now] = [before, after].map((c) => new Map(c.graph!.nodes.map((n) => [n.address, n]))) as [Map<string, GraphNode>, Map<string, GraphNode>];
+      const line = (sign: string, address: string, text: string) => process.stdout.write(`${sign} ${address}${text === "" ? "" : `\n    ${text}`}\n`);
+      process.stdout.write(`${diff.added.length} added, ${diff.removed.length} removed, ${diff.changed.length} changed, ${affected.length} affected\n`);
+      for (const a of diff.added) line("+", a, describeNode(now.get(a)!));
+      for (const a of diff.removed) line("-", a, describeNode(old.get(a)!));
+      for (const a of diff.changed) line("~", a, describeNode(now.get(a)!, old.get(a)!));
+      for (const a of affected) line("?", a, "");
       return 0;
     }
     case "edit": {
@@ -139,6 +152,12 @@ function main(argv: string[]): number {
       throw new UsageError(`unknown command '${command}'`);
   }
 }
+
+// A reader such as `head` may close the pipe early. That is not an error.
+process.stdout.on("error", (e: NodeJS.ErrnoException) => {
+  if (e.code !== "EPIPE") throw e;
+  process.exit();
+});
 
 try {
   process.exitCode = main(process.argv.slice(2));

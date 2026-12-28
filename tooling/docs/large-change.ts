@@ -1,7 +1,10 @@
 // The change in examples/semantic-diff at the size of a large application: customer search is added
 // while every other feature file is split in two. The other features are generated.
-// Usage: node tooling/docs/large-change.ts <directory>    writes <directory>/before and <directory>/after
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// The same application and the same change exist in AXIOM and in TypeScript with React.
+// Usage: node tooling/docs/large-change.ts <directory>    creates <directory>/axiom and <directory>/react,
+// each a Git repository with the old version on `main` and the new one on `feature`.
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { generated } from "../../benchmarks/generate.ts";
 
@@ -36,14 +39,148 @@ export function largeChange(features = FEATURES): { before: Files; after: Files 
   return { before, after };
 }
 
-export function writeVersions(directory: string, features = FEATURES): void {
-  for (const [version, files] of Object.entries(largeChange(features))) {
-    mkdirSync(join(directory, version), { recursive: true });
-    for (const [name, text] of Object.entries(files)) writeFileSync(join(directory, version, name), text);
+/** Feature `i` in React: the same data, actions and view as the generated AXIOM feature. */
+function reactFeature(i: number): { data: string; view: string } {
+  const data = `export interface Entry${i} {
+  id: number;
+  name: string;
+  amount: number;
+  note?: string;
+}
+
+export function useLedger${i}() {
+  const [entries, setEntries] = useState<Entry${i}[]>([]);
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<number | null>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/entries/${i}", { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error(\`Status \${response.status}\`);
+        return response.json() as Promise<Entry${i}[]>;
+      })
+      .then((loaded) => {
+        setEntries(loaded);
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStatus("failed");
+      });
+    return () => controller.abort();
+  }, []);
+
+  const visible = useMemo(() => {
+    const text = query.toLowerCase();
+    return entries
+      .filter((entry) => entry.name.toLowerCase().includes(text))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [entries, query]);
+  const total = visible.reduce((sum, entry) => sum + entry.amount, 0);
+  const toggle = (id: number) => setSelected((current) => (current === id ? null : id));
+
+  return { visible, total, query, setQuery, selected, toggle, status };
+}
+`;
+  const view = `interface Row${i}Props {
+  entry: Entry${i};
+  selected: boolean;
+  onToggle: () => void;
+}
+
+function Row${i}({ entry, selected, onToggle }: Row${i}Props) {
+  return (
+    <tr className={selected ? "selected" : undefined}>
+      <td>{entry.name}</td>
+      <td>{entry.amount.toFixed(2)}</td>
+      <td>{entry.note ?? "-"}</td>
+      <td>
+        <button onClick={onToggle}>Select</button>
+      </td>
+    </tr>
+  );
+}
+
+export function Feature${i}() {
+  const { visible, total, query, setQuery, selected, toggle, status } = useLedger${i}();
+  return (
+    <main>
+      <a href="/">Home</a>
+      <h1>Feature ${i}</h1>
+      <label>
+        Search
+        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+      </label>
+      {status === "loading" && <p>Loading</p>}
+      {status === "failed" && <p role="alert">Entries could not be loaded.</p>}
+      {status === "ready" && (
+        <>
+          <p>Total {total}</p>
+          <table>
+            <caption>Entries</caption>
+            <tbody>
+              {visible.map((entry) => (
+                <Row${i}
+                  key={entry.id}
+                  entry={entry}
+                  selected={selected === entry.id}
+                  onToggle={() => toggle(entry.id)}
+                />
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </main>
+  );
+}
+`;
+  return { data, view };
+}
+
+export function largeReactChange(features = FEATURES): { before: Files; after: Files } {
+  const hooks = 'import { useEffect, useMemo, useState } from "react";\n';
+  const ids = Array.from({ length: features }, (_, i) => i);
+  const app = `import { CustomerPage } from "./customers";
+${ids.map((i) => `import { Feature${i} } from "./feature${i}";\n`).join("")}
+export const routes = {
+  "/customers": CustomerPage,
+${ids.map((i) => `  "/feature/${i}": Feature${i},\n`).join("")}};
+`;
+  const before: Files = { "app.tsx": app, "customers.tsx": example("react/before/customers.tsx") };
+  const after: Files = { "app.tsx": app, "customers.tsx": example("react/after/customers.tsx") };
+  for (const i of ids) {
+    const { data, view } = reactFeature(i);
+    before[`feature${i}.tsx`] = `${hooks}\n${data}\n${view}`;
+    after[`ledger${i}.ts`] = `${hooks}\n${data}`;
+    after[`feature${i}.tsx`] = `import { type Entry${i}, useLedger${i} } from "./ledger${i}";\n\n${view}`;
   }
+  return { before, after };
+}
+
+/** Commits the old version to `main` and the new one to `feature`. */
+function writeRepository(directory: string, { before, after }: { before: Files; after: Files }): void {
+  mkdirSync(directory, { recursive: true });
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=example", "-c", "user.email=example@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: directory, stdio: "pipe" });
+  const commit = (files: Files, message: string) => {
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(directory, name), text);
+    git("add", "-A");
+    git("commit", "-q", "-m", message);
+  };
+  git("init", "-q", "-b", "main");
+  commit(before, "Before");
+  git("checkout", "-q", "-b", "feature");
+  commit(after, "Add customer search and split features into data and view");
+}
+
+export function writeRepositories(directory: string, features = FEATURES): void {
+  for (const name of ["axiom", "react"]) if (existsSync(join(directory, name))) throw new Error(`${join(directory, name)} already exists`);
+  writeRepository(join(directory, "axiom"), largeChange(features));
+  writeRepository(join(directory, "react"), largeReactChange(features));
 }
 
 if (import.meta.main) {
   if (process.argv[2] === undefined) throw new Error("usage: node tooling/docs/large-change.ts <directory>");
-  writeVersions(process.argv[2]);
+  writeRepositories(process.argv[2]);
 }
