@@ -27,11 +27,11 @@ axm diff HEAD:web/app.axm web/app.axm           # the last commit and the files 
 axm diff before/app.axm after/app.axm --json    # two directories, for a tool to read
 ```
 
-Added parts are marked `+`, removed `-`, changed `~`, and unchanged parts that depend on them `?`. Below a changed part, `-` and `+` show the old and new value of each property that differs. `--json` prints `added`, `removed`, `changed` and `affected` addresses, as in an edit's [result](#result).
+The output is program text: for each declaration whose meaning changed, its removed and added lines. A declaration that only moved to another module is left out, and so are imports. `--json` prints the `added`, `removed`, `changed` and `affected` addresses instead, as in an edit's [result](#result).
 
 A Git version is written as Git writes it, `revision:path`, and is read from the repository without checking it out. Both versions must compile.
 
-Formatting, comments and the module that holds a declaration are not part of the model, so changing them reports nothing. Renaming something reports a removal and an addition.
+Formatting, comments and the module that holds a declaration are not part of the model, so changing them reports nothing. Renaming a declaration shows it as removed and added.
 
 ## Changing
 

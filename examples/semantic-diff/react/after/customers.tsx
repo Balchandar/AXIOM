@@ -68,7 +68,7 @@ interface CustomerSearchProps {
 function CustomerSearch({ query, onSearch }: CustomerSearchProps) {
   return (
     <label>
-      Search customers
+      Search
       <input type="search" value={query} onChange={(event) => onSearch(event.target.value)} />
     </label>
   );

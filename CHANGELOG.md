@@ -12,7 +12,7 @@ There are no releases yet, and no compatibility is promised before 1.0.
 - Compiler that produces HTML, CSS and JavaScript, with incremental rebuilds and byte-identical output for the same source.
 - Browser runtime with no dependencies.
 - `axm` commands: `check`, `build`, `verify`, `dev`, `graph`, `inspect`, `impact`, `diff` and `edit`.
-- `axm diff` compares two versions by meaning and reads them from files or Git commits.
+- `axm diff` prints the program lines that changed between two files or Git commits, without code that only moved. It can be added to Git as `git diff-axiom`.
 - Specification, conformance corpus, and two example applications.
 - Apache 2.0 licence with a runtime exception, and contribution, conduct, security and support documents.
 

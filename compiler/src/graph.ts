@@ -191,21 +191,6 @@ export function diffGraphs(before: SemanticGraph, after: SemanticGraph): GraphDi
   };
 }
 
-/** The type and properties of a node, as shown to a reader. */
-export function nodeFacts(node: GraphNode): Map<string, string> {
-  return new Map([...(node.type === undefined ? [] : [["type", node.type] as const]), ...Object.entries(node.props)].filter(([, value]) => value !== ""));
-}
-
-/** What differs between two versions of a node. A value is missing on the side that lacks the property. */
-export function nodeChanges(old: GraphNode, now: GraphNode): { name: string; from?: string; to?: string }[] {
-  const facts = (n: GraphNode) => new Map([...nodeFacts(n), ["kind of node", n.kind], ["parent", n.parent ?? "none"], ["position", String(n.order ?? 0)]]);
-  const before = facts(old), after = facts(now);
-  return [...new Set([...before.keys(), ...after.keys()])].filter((name) => before.get(name) !== after.get(name)).map((name) => {
-    const from = before.get(name), to = after.get(name);
-    return { name, ...(from !== undefined && { from }), ...(to !== undefined && { to }) };
-  });
-}
-
 /** Unchanged nodes that depend on something the diff added, removed or changed, in address order. */
 export function affectedBy(before: SemanticGraph, after: SemanticGraph, diff: GraphDiff): string[] {
   const touched = [...diff.added, ...diff.removed, ...diff.changed];

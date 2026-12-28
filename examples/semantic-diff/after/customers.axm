@@ -10,7 +10,8 @@ state Customers {
   selected: Optional<Number> = none
   query: Text = ""
   derive sorted: List<Customer> = Customers.all.sortBy(c => c.name)
-  derive results: List<Customer> = Customers.sorted.where(c => c.name.lower().contains(Customers.query.trim().lower()))
+  derive results: List<Customer> = Customers.sorted
+    .where(c => c.name.lower().contains(Customers.query.trim().lower()))
 }
 
 resource CustomerList: List<Customer> {

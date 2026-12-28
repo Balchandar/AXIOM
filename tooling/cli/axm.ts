@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import {
-  COMPILER_VERSION, type Compilation, type EditRequest, type GraphNode, Session, affectedBy, applyEdit, dependents, diffGraphs, directoryInput, formatDiagnostic, nodeChanges, nodeFacts, sha256, writeOutput,
+  COMPILER_VERSION, type Compilation, type EditRequest, Session, affectedBy, applyEdit, dependents, diffGraphs, directoryInput, formatDiagnostic, sha256, sourceDiff, writeOutput,
 } from "../../compiler/src/index.ts";
 import { listFiles } from "../../compiler/src/files.ts";
 import { versionInput } from "./git.ts";
@@ -19,7 +19,8 @@ const USAGE = `axm ${COMPILER_VERSION} - the AXIOM compiler
   axm graph   <app.axm>                     print the semantic graph as JSON
   axm inspect <app.axm> [address]           print a node, its content and its relations as JSON
   axm impact  <app.axm> <address>           print what depends on a node
-  axm diff    <old> <new>                   print what changed in meaning between two versions;
+  axm diff    <old> <new>                   print the program changes between two versions,
+                                            without code that only moved;
                                             a version is a file, or a Git path such as main:app.axm
   axm edit    <app.axm> <request.json|-> [--write]
                                             validate a structured edit; apply it with --write
@@ -126,19 +127,18 @@ function main(argv: string[]): number {
         print({ ...diff, affected });
         return 0;
       }
-      const [old, now] = [before, after].map((c) => new Map(c.graph!.nodes.map((n) => [n.address, n]))) as [Map<string, GraphNode>, Map<string, GraphNode>];
-      const out = [`${diff.added.length} added, ${diff.removed.length} removed, ${diff.changed.length} changed, ${affected.length} affected`];
-      const whole = (sign: string, node: GraphNode) => out.push(`${sign} ${node.address}`, ...[...nodeFacts(node)].map(([name, value]) => `${sign}     ${name}: ${value}`));
-      for (const a of diff.added) whole("+", now.get(a)!);
-      for (const a of diff.removed) whole("-", old.get(a)!);
-      for (const a of diff.changed) {
-        out.push(`~ ${a}`);
-        for (const { name, from, to } of nodeChanges(old.get(a)!, now.get(a)!)) {
-          if (from !== undefined) out.push(`-     ${name}: ${from}`);
-          if (to !== undefined) out.push(`+     ${name}: ${to}`);
-        }
+      const declarations = sourceDiff(before, after, diff);
+      const count = (sign: string) => declarations.reduce((n, d) => n + d.lines.filter((l) => l.sign === sign).length, 0);
+      const out = [`${declarations.length} declarations changed, +${count("+")} -${count("-")}`];
+      for (const { address, module, lines } of declarations) {
+        out.push("", `@@ ${address} (${module})`);
+        // Unchanged lines more than one line away from a change are elided.
+        const near = lines.map((_, at) => lines.slice(Math.max(0, at - 1), at + 2).some((l) => l.sign !== " "));
+        lines.forEach((l, at) => {
+          if (near[at]) out.push(`${l.sign}${l.text}`);
+          else if (at === 0 || near[at - 1]) out.push(" ...");
+        });
       }
-      for (const a of affected) out.push(`? ${a}`);
       process.stdout.write(`${out.join("\n")}\n`);
       return 0;
     }

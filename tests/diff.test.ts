@@ -55,12 +55,40 @@ test("axm diff prints the diff, and fails if a version does not compile", () => 
   assert.equal(axm(root, path("before")).status, 2);
   assert.equal(axm(root, path("before"), join(root, "examples/missing/app.axm")).status, 1);
 
-  const forward = axm(root, path("before"), path("after")).stdout.split("\n");
-  assert.equal(forward[0], "6 added, 0 removed, 1 changed, 1 affected");
-  assert.ok(forward.includes("+     body: set Customers.query = text"));
-  const table = forward.indexOf("~ page.Home@table");
-  assert.deepEqual(forward.slice(table + 1, table + 5), ["-     customers: Customers.sorted", "+     customers: Customers.results", "-     position: 0", "+     position: 1"]);
-  assert.equal(axm(root, path("after"), path("before")).stdout.split("\n")[0], "0 added, 6 removed, 1 changed, 1 affected");
+  // Real program lines, by declaration, without the code that moved.
+  assert.equal(axm(root, path("before"), path("after")).stdout, `4 declarations changed, +13 -1
+
+@@ page.Home (app.axm)
+ ...
+       failed(error) => { notice(text: describeError(error), tone: "alert") }
+-      ready(_) => { CustomerTable @table(customers: Customers.sorted) }
++      ready(_) => {
++        CustomerSearch @search()
++        CustomerTable @table(customers: Customers.results)
++      }
+     }
+ ...
+
+@@ state.Customers (customers.axm)
+ ...
+   selected: Optional<Number> = none
++  query: Text = ""
+   derive sorted: List<Customer> = Customers.all.sortBy(c => c.name)
++  derive results: List<Customer> = Customers.sorted
++    .where(c => c.name.lower().contains(Customers.query.trim().lower()))
+ }
+
+@@ transition.Search (search.axm)
++transition Search(text: Text) { set Customers.query = text }
+
+@@ component.CustomerSearch (search.axm)
++component CustomerSearch() {
++  field @query(label: "Search", value: Customers.query, kind: "search") {
++    on input(text) -> Search(text)
++  }
++}
+`);
+  assert.equal(axm(root, path("after"), path("before")).stdout.split("\n")[0], "4 declarations changed, +1 -13");
 });
 
 test("axm diff reads versions from Git", (t) => {
@@ -69,8 +97,12 @@ test("axm diff reads versions from Git", (t) => {
   writeRepositories(directory, 3);
   const repository = join(directory, "axiom");
   const files = axm(repository, "main:app.axm", "app.axm");
-  assert.equal(files.stdout.split("\n")[0], "6 added, 0 removed, 1 changed, 1 affected", files.stderr);
+  assert.equal(files.stdout.split("\n")[0], "4 declarations changed, +13 -1", files.stderr);
   assert.equal(axm(repository, "main:app.axm", "feature:./app.axm").stdout, files.stdout, "a commit equals its checkout");
+  // The Git command that the README sets up.
+  const git = (...args: string[]) => spawnSync("git", args, { cwd: repository, encoding: "utf8" });
+  git("config", "alias.diff-axiom", `!f() { "${process.execPath}" "${join(root, "tooling/cli/axm.ts")}" diff "$1:app.axm" "$2:app.axm"; }; f`);
+  assert.equal(git("diff-axiom", "main", "feature").stdout, files.stdout);
   const unknown = axm(repository, "nowhere:app.axm", "app.axm");
   assert.equal(unknown.status, 2);
   assert.match(unknown.stderr, /'nowhere' is not a commit/);
@@ -88,6 +120,6 @@ test("axm diff reads assets and nested programs from Git", (t) => {
   git("add", "-A");
   git("commit", "-q", "-m", "x");
   const same = axm(directory, "HEAD:web/console/app.axm", "web/console/app.axm");
-  assert.equal(same.stdout, "0 added, 0 removed, 0 changed, 0 affected\n", same.stderr);
+  assert.equal(same.stdout, "0 declarations changed, +0 -0\n", same.stderr);
   assert.equal(axm(join(directory, "web"), "HEAD:./console/app.axm", "console/app.axm").stdout, same.stdout);
 });
